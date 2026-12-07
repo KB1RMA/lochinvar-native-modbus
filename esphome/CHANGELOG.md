@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.2...esphome-v0.1.3) (2026-12-07)
+
+
+### Features
+
+* expose ramp delay, timing and offset settings ([#29](https://github.com/KB1RMA/lochinvar-native-modbus/issues/29)) ([f964f0c](https://github.com/KB1RMA/lochinvar-native-modbus/commit/f964f0c160ca053565b1dd5f54535b2292abb6db))
+
 ## [0.1.2](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.1...esphome-v0.1.2) (2026-11-04)
 
 
