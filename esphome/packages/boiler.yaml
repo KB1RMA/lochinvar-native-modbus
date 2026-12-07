@@ -47,8 +47,7 @@ modbus:
 
 # Reply length. ESPHome hands a reply to whichever read is waiting if only the slave address and
 # function code match, and a function 03 reply carries no register address. So a reply that comes after
-# send_wait_time lands on the next read. With 250 ms (the old setting) that happened after a reboot on
-# 2026-12-07: the r73 reply was taken as r75's, and Outdoor Temperature read 146.6 F until the next poll.
+# send_wait_time lands on the next read, and single-register reads can't tell it apart.
 # The fast group is therefore read as two blocks of different lengths, r62-r84 (23 registers, 46 bytes)
 # and r110-r146 (37 registers, 74 bytes), via reuse_previous_range. Every fast entity starts with
 # `if (data.size() != N) return ...;` and keeps its last value when the reply has the wrong length.
