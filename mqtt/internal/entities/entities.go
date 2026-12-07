@@ -151,6 +151,14 @@ func settingTime(key, name string, address uint16) Entity {
 	}
 }
 
+// rampLimit is a ramp delay firing rate limit, in tenths of a percent.
+func rampLimit(key, name string, address uint16) Entity {
+	return Entity{
+		Key: key, Name: name, Component: Sensor, Group: Slow, Address: address, Words: 1,
+		Decode: decode.Scaled(0.1), Unit: "%", Precision: prec(0), EntityCategory: diagnostic,
+	}
+}
+
 func counter(key, name string, address uint16, unit string) Entity {
 	return Entity{
 		Key: key, Name: name, Component: Sensor, Group: Slow, Address: address, Words: 2,
@@ -249,7 +257,7 @@ var All = []Entity{
 	setpoint("high_limit_auto_reset", "High Limit Auto Reset", 1291),
 	setpoint("high_limit_manual_reset", "High Limit Manual Reset", 1292),
 
-	// ---- slow group: installer settings (parameter block 1156-1205) ----
+	// ---- slow group: installer settings (parameter blocks 1152-1196 and 1256-1283) ----
 	// Outdoor reset curves; each outdoor temperature sits next to its set point. SH2 is left out until
 	// its registers are checked against the display.
 	setpoint("sh1_outdoor_low", "SH1 Outdoor Low", 1163),
@@ -266,9 +274,41 @@ var All = []Entity{
 	settingDelta("sh3_outdoor_shutdown_diff", "SH3 Outdoor Shutdown Diff", 1180),
 	setpoint("dhw_boiler_setpoint", "DHW Boiler Setpoint", 1181),
 	settingDelta("tank_setpoint_diff", "Tank Setpoint Diff", 1183),
-	// Both read 30:00 on our boiler, so which is which is a guess from the menu order.
 	settingTime("sh_dhw_switch_time", "SH to DHW Switch Time", 1161),
 	settingTime("dhw_sh_switch_time", "DHW to SH Switch Time", 1162),
+	settingTime("anti_cycle_time", "Anti-Cycle Time", 1157),
+	{
+		Key: "dhw_max_fan_speed", Name: "DHW Max Fan Speed", Component: Sensor, Group: Slow, Address: 1159, Words: 1,
+		Decode: decode.U16, Unit: "rpm", Precision: prec(0), EntityCategory: diagnostic,
+	},
+	settingDelta("dhw_boiler_offset", "DHW Boiler Offset", 1184),
+	settingDelta("dhw_boiler_diff", "DHW Boiler Diff", 1185),
+	settingDelta("sh1_offset", "SH1 Offset", 1191),
+	settingDelta("sh1_diff", "SH1 Diff", 1192),
+	settingDelta("sh2_offset", "SH2 Offset", 1193),
+	settingDelta("sh2_diff", "SH2 Diff", 1194),
+	settingDelta("sh3_offset", "SH3 Offset", 1195),
+	settingDelta("sh3_diff", "SH3 Diff", 1196),
+	settingTime("boiler_pump_delay", "Boiler Pump Delay", 1256),
+	settingTime("dhw_pump_delay", "DHW Pump Delay", 1257),
+	settingTime("system_pump_delay", "System Pump Delay", 1258),
+	// Ramp delay: each step's time and firing rate limit.
+	{
+		Key: "ramp_delay_enabled", Name: "Ramp Delay Enabled", Component: BinarySensor, Group: Slow, Address: 1152, Words: 1,
+		Decode: decode.Bit(0x0400, false), EntityCategory: diagnostic,
+	},
+	settingTime("ramp_delay_step_1_time", "Ramp Delay Step 1 Time", 1272),
+	settingTime("ramp_delay_step_2_time", "Ramp Delay Step 2 Time", 1273),
+	settingTime("ramp_delay_step_3_time", "Ramp Delay Step 3 Time", 1274),
+	settingTime("ramp_delay_step_4_time", "Ramp Delay Step 4 Time", 1275),
+	settingTime("ramp_delay_step_5_time", "Ramp Delay Step 5 Time", 1276),
+	settingTime("ramp_delay_step_6_time", "Ramp Delay Step 6 Time", 1277),
+	rampLimit("ramp_delay_step_1_limit", "Ramp Delay Step 1 Limit", 1278),
+	rampLimit("ramp_delay_step_2_limit", "Ramp Delay Step 2 Limit", 1279),
+	rampLimit("ramp_delay_step_3_limit", "Ramp Delay Step 3 Limit", 1280),
+	rampLimit("ramp_delay_step_4_limit", "Ramp Delay Step 4 Limit", 1281),
+	rampLimit("ramp_delay_step_5_limit", "Ramp Delay Step 5 Limit", 1282),
+	rampLimit("ramp_delay_step_6_limit", "Ramp Delay Step 6 Limit", 1283),
 
 	// ---- slow group: lifetime counters ----
 	counter("power_on_hours", "Power On Hours", 1302, "h"),

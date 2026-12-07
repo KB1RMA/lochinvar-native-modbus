@@ -14,11 +14,12 @@ const NoSensor uint16 = 0x8000
 
 // Status codes seen in r84. Lockout codes have not been observed yet.
 const (
-	StatusStandby   = 4
-	StatusPrepurge  = 6
-	StatusIgnition  = 7
-	StatusRunning   = 9
-	StatusPostPurge = 10
+	StatusRestarting = 1 // a few seconds after a setting is saved at the display
+	StatusStandby    = 4
+	StatusPrepurge   = 6
+	StatusIgnition   = 7
+	StatusRunning    = 9
+	StatusPostPurge  = 10
 )
 
 // IgnitionSettle is how long after prepurge/ignition counter reads are still skipped.
@@ -187,6 +188,8 @@ func BoilerStatus(linkOK bool, status, antiCycle, heatDemand, burnerRequest, pum
 		return "Unavailable"
 	}
 	switch code {
+	case StatusRestarting:
+		return "Restarting"
 	case StatusStandby:
 		pump, _ := pumpOutput.Float()
 		switch {

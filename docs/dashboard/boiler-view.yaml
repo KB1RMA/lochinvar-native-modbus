@@ -369,6 +369,135 @@ sections:
     column_span: 1
     cards:
       - type: heading
+        heading: Timing
+        icon: mdi:timer-cog-outline
+      - type: tile
+        entity: sensor.lochinvar_boiler_anti_cycle_time
+        name: Anti-Cycle Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_boiler_pump_delay
+        name: Boiler Pump Delay
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_dhw_pump_delay
+        name: DHW Pump Delay
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_system_pump_delay
+        name: System Pump Delay
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh1_offset
+        name: SH1 Offset
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh1_diff
+        name: SH1 Diff
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh2_offset
+        name: SH2 Offset
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh2_diff
+        name: SH2 Diff
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh3_offset
+        name: SH3 Offset
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_sh3_diff
+        name: SH3 Diff
+        grid_options:
+          columns: 6
+
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Ramp Delay
+        icon: mdi:stairs-up
+      - type: tile
+        entity: binary_sensor.lochinvar_boiler_ramp_delay_enabled
+        name: Enabled
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_1_time
+        name: Step 1 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_1_limit
+        name: Step 1 Limit
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_2_time
+        name: Step 2 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_2_limit
+        name: Step 2 Limit
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_3_time
+        name: Step 3 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_3_limit
+        name: Step 3 Limit
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_4_time
+        name: Step 4 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_4_limit
+        name: Step 4 Limit
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_5_time
+        name: Step 5 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_5_limit
+        name: Step 5 Limit
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_6_time
+        name: Step 6 Time
+        grid_options:
+          columns: 6
+      - type: tile
+        entity: sensor.lochinvar_boiler_ramp_delay_step_6_limit
+        name: Step 6 Limit
+        grid_options:
+          columns: 6
+
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
         heading: Lifetime Counters
         icon: mdi:counter
       - type: tile

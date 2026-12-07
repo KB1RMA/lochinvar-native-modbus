@@ -30,11 +30,11 @@ type Block struct {
 	Start, Count uint16
 }
 
-// The function 03 blocks tools/probe/08_long_capture.py reads, plus the installer settings 1161-1183.
+// The function 03 blocks tools/probe/08_long_capture.py reads, plus the installer settings 1152-1196.
 var (
 	FastBlocks = []Block{{50, 50}, {100, 50}} // r62-r140
-	// Installer settings 1161-1183, settings 1286-1293, counters 1302-1315.
-	SlowBlocks = []Block{{1161, 23}, {1256, 50}, {1306, 50}}
+	// Installer settings 1152-1196, pump and ramp delays 1256-1283, settings 1286-1293, counters 1302-1315.
+	SlowBlocks = []Block{{1152, 45}, {1256, 50}, {1306, 50}}
 )
 
 // Covers reports whether address is in the block.
