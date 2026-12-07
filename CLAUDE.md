@@ -44,7 +44,7 @@ root README) release neither.
   a 15 s fuzz of the request builder, govulncheck, and a multi-arch image build. The tests check parity with
   `boiler.yaml` (names, addresses, units, decoding), every address against the map, that every frame sent is a
   function 03 read and only `internal/modbus/link.go` calls Write, and the version against the manifest. It
-  reads the blocks `08_long_capture.py` reads (50-99, 100-149, 1256-1305, 1306-1355) plus 1161-1183 (installer settings), each slow block on its own so one exception only clears its own entities. When `boiler.yaml`
+  reads the blocks `08_long_capture.py` reads (50-99, 100-149, 1256-1305, 1306-1355) plus 1152-1196 (installer settings), each slow block on its own so one exception only clears its own entities. When `boiler.yaml`
   changes behavior, change `mqtt/` the same way (or the parity test fails). Intended differences: "Link
   Reconnects" instead of "Link Watchdog Restarts" (it reopens the port after 3 min down, backing off to 30 min),
   "Controller Online" from the MQTT last will. No Go on this Mac by default: a session fetched go and
@@ -77,7 +77,7 @@ root README) release neither.
 
 ## Boiler states (from the 2026-10-24 long capture; details in docs/reverse-engineering-log.md, session 2)
 
-- r84 status: 4 standby (also shown during anti-cycle, "clocked" and "set point met"), 6 prepurge, 7 ignition
+- r84 status: 1 for a few seconds after a changed setting is saved from the display, 4 standby (also shown during anti-cycle, "clocked" and "set point met"), 6 prepurge, 7 ignition
   (5-10 s, starts with the flame signal; session 4), 9 running, 10 post-purge. Lockout codes not seen yet.
 - r85 phase timer, 0.1 s, counts down (prepurge 17.7 s, post-purge 11.5 s).
 - r118 = 1 heat demand (any zone; DHW is piped as a zone, so the boiler can't tell which one).

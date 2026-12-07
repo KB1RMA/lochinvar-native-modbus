@@ -345,7 +345,7 @@ sensor:
     name: High Limit Manual Reset
     address: 1292
 
-  # ---- slow group: installer settings (boiler_slow; reads 1161-1168, 1175-1181 and 1183) ----
+  # ---- slow group: installer settings (boiler_slow; reads from 1152-1196 and 1256-1283) ----
   # Outdoor reset curves. Each outdoor temperature sits next to its set point; the display lists both
   # temperatures first. SH2 is not exposed: its registers have not been checked against the display.
   - <<: *setting_temp_f
@@ -404,8 +404,8 @@ sensor:
     name: Tank Setpoint Diff
     address: 1183
 
-  # Both read 30:00 on our boiler, so which register is which is a guess from the menu order.
-  - platform: modbus_controller
+  - &setting_tenths_s
+    platform: modbus_controller
     modbus_controller_id: boiler_slow
     name: SH to DHW Switch Time
     address: 1161
@@ -418,18 +418,126 @@ sensor:
     filters:
       - multiply: 0.1              # tenths_s
 
-  - platform: modbus_controller
-    modbus_controller_id: boiler_slow
+  - <<: *setting_tenths_s
     name: DHW to SH Switch Time
     address: 1162
+
+  - <<: *setting_tenths_s
+    name: Anti-Cycle Time
+    address: 1157
+
+  - platform: modbus_controller
+    modbus_controller_id: boiler_slow
+    name: DHW Max Fan Speed
+    address: 1159
     register_type: holding
     value_type: U_WORD
-    unit_of_measurement: s
-    device_class: duration
+    unit_of_measurement: "rpm"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - <<: *setting_temp_delta_f
+    name: DHW Boiler Offset
+    address: 1184
+
+  - <<: *setting_temp_delta_f
+    name: DHW Boiler Diff
+    address: 1185
+
+  - <<: *setting_temp_delta_f
+    name: SH1 Offset
+    address: 1191
+
+  - <<: *setting_temp_delta_f
+    name: SH1 Diff
+    address: 1192
+
+  - <<: *setting_temp_delta_f
+    name: SH2 Offset
+    address: 1193
+
+  - <<: *setting_temp_delta_f
+    name: SH2 Diff
+    address: 1194
+
+  - <<: *setting_temp_delta_f
+    name: SH3 Offset
+    address: 1195
+
+  - <<: *setting_temp_delta_f
+    name: SH3 Diff
+    address: 1196
+
+  - <<: *setting_tenths_s
+    name: Boiler Pump Delay
+    address: 1256
+
+  - <<: *setting_tenths_s
+    name: DHW Pump Delay
+    address: 1257
+
+  - <<: *setting_tenths_s
+    name: System Pump Delay
+    address: 1258
+
+  # Ramp delay: each step's time and firing rate limit. Step 1 and the step 6 limit were checked by
+  # changing them; the rest follow by position.
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 1 Time
+    address: 1272
+
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 2 Time
+    address: 1273
+
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 3 Time
+    address: 1274
+
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 4 Time
+    address: 1275
+
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 5 Time
+    address: 1276
+
+  - <<: *setting_tenths_s
+    name: Ramp Delay Step 6 Time
+    address: 1277
+
+  - &setting_ramp_limit
+    platform: modbus_controller
+    modbus_controller_id: boiler_slow
+    name: Ramp Delay Step 1 Limit
+    address: 1278
+    register_type: holding
+    value_type: U_WORD
+    unit_of_measurement: "%"
     accuracy_decimals: 0
     entity_category: diagnostic
     filters:
-      - multiply: 0.1              # tenths_s
+      - multiply: 0.1
+
+  - <<: *setting_ramp_limit
+    name: Ramp Delay Step 2 Limit
+    address: 1279
+
+  - <<: *setting_ramp_limit
+    name: Ramp Delay Step 3 Limit
+    address: 1280
+
+  - <<: *setting_ramp_limit
+    name: Ramp Delay Step 4 Limit
+    address: 1281
+
+  - <<: *setting_ramp_limit
+    name: Ramp Delay Step 5 Limit
+    address: 1282
+
+  - <<: *setting_ramp_limit
+    name: Ramp Delay Step 6 Limit
+    address: 1283
 
   # ---- slow group: lifetime counters (boiler_slow; 32-bit, high word at the lower address) ----
   - platform: modbus_controller
@@ -654,6 +762,15 @@ binary_sensor:
     lambda: |-
       if (isnan(id(flame_signal).state)) return {};
       return id(flame_signal).state > 0.5f;
+
+  # Bit 10 of r1152 (1024 = enabled).
+  - platform: modbus_controller
+    modbus_controller_id: boiler_slow
+    name: Ramp Delay Enabled
+    address: 1152
+    register_type: holding
+    bitmask: 0x0400
+    entity_category: diagnostic
 
   - platform: template
     name: Boiler Link OK
