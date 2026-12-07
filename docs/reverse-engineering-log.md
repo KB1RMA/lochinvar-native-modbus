@@ -31,9 +31,9 @@ natural gas, 155,000 BTU/hr input (15,500 minimum, 10:1), built 2023 (rating pla
 | ~09:59:50 | rate 32 percent, falling | r80=2791 |
 | ~10:00:18 | delta T 5 F | outlet - r73 = 4.2 F, so r73 is inlet, r63/65 exhaust |
 | ~10:00:41 | delta T 4 F | outlet - r73 = 3.1 F |
-| ~10:14 | standby; SH run 3828, SH cycles 34920, DHW run 0, DHW cycles 0, power hours 24266, ignitions 34928, ign attempts 35035 | r1309, r1313, r1315, r1303, r1307, r1305 (35036) |
-| ~10:16 | SH1 175, SH2 125, SH3 125, DHW 120 | r1287, r1288, r1289, r1286 |
-| ~10:18 | high limit auto reset 200, manual reset 210 | r1291, r1292/r1293 |
+| ~10:14 | standby; SH run, SH cycles, DHW run, DHW cycles, power hours, ignitions, ignition attempts all matched | r1309, r1313, r1315, r1303, r1307, r1305 (read one higher than the display) |
+| ~10:16 | SH1, SH2, SH3 and DHW setpoints matched | r1287, r1288, r1289, r1286 |
+| ~10:18 | high limit auto reset and manual reset matched | r1291, r1292/r1293 |
 
 Burner shutdown observed in the log at 10:02:17-10:02:30 (see `docs/discovery-notes.md`), but the user did not
 note the display state at that time.
@@ -95,7 +95,7 @@ anti-cycling to standby in one step (user, ~11:36:40, allowing for display lag).
   together with the display leaving anti-cycle. r132/r133 drop to 0 one second before it clears, and return to
   10000/1000 with the next demand.
 - **Demand flags:** r118 (1 = call for heat), r138 (4 demand / 8 none), r139 (16 / 0), r140 (96 / 112), r146 and
-  r147 (active target 161.2 F during demand, 32 F with none). 161 F with SH1 at 175 F and outdoor 48 F
+  r147 (active target during demand, 32 F with none). A target well below the SH1 setpoint on a mild day
   suggests an outdoor-reset target.
 - **Blower flags:** r105 and r128 are 1 from prepurge start to post-purge end, so they track the blower.
 - **Burner flags:** r115, r116, r127, r130 and r90 were on while running. r127 and r130 went off at flame-out,
@@ -182,8 +182,8 @@ unchanged.
 A rule like "r118 = 1 for more than 20 min and burner duty under ~30 %" (time with r66 > 0 divided by demand time)
 would have caught this. A real load like the one after 12:16 keeps the burner lit.
 
-DHW note: the DHW cycle counter (r1315) is 0 for life, so this boiler has never run a boiler-controlled DHW
-cycle. The indirect tank is most likely piped as a zone, and its call looks like any other space-heat call
+DHW note: if the DHW cycle counter (r1315) is 0 for life, the boiler has never run a boiler-controlled DHW
+cycle. An indirect tank piped as a zone calls like any other space-heat zone
 (r118). The boiler cannot tell which zone is calling, so a DHW-specific alert needs the zone relay or tank
 thermostat state from Home Assistant, combined with the boiler-side "not heating" condition above.
 
@@ -236,13 +236,13 @@ New decodes (see the map for confidence):
   10:02:27, r90/r105/r128 at the end of post-purge (10:02:30).
 
 Traps:
-- r72 = 3828 in the idle scan equals SH run hours by coincidence; it wanders 3553-3887 in the log.
+- r72 in the idle scan equals the SH run hours counter by coincidence; it wanders 3553-3887 in the log.
 - Clock 172-176 runs but is about 54 min slow and the date (20, 5, 18) is wrong.
 - The firmware string continues past the date: "SIT 547_00 May 15 2018 938FT". "938FT" may identify the model.
 - r63 (exhaust) reads 15-25 F below the inlet at low fire, which is odd for a flue sensor. The display agreed
   at the time, but a simultaneous display reading of inlet and exhaust would settle it.
 - `tools/probe/07_decode_temps.py` decodes every value with bit 15 set, so counters above 32767 (for
-  example ignitions 34928) show up as bogus temperatures.
+  example the ignitions counter) show up as bogus temperatures.
 
 ## Session 3: comparison with the MODB-I-O map and backtest (2026-10-24, desk only)
 
@@ -319,7 +319,7 @@ watching Boiler Link OK over more cycles before calling it fixed.
 
 - r84 = 7 is ignition. It sat between prepurge and running in both burns. The flame signal came up within
   a second of it starting, and ignition attempts and ignitions both went up by one each time with failed
-  ignitions unchanged at 109. Boiler Status now shows "Ignition".
+  ignitions unchanged. Boiler Status now shows "Ignition".
 - Both burns ended because the call for heat ended, not "set point met". In each one r118 and r140 dropped
   in the same poll, and post-purge followed. Burn 1 was a 2-minute zone call.
 - Burn 1's prepurge took 35 s, twice the 15-18 s seen everywhere else. There was no failed ignition, so it
@@ -355,10 +355,8 @@ From the Home Assistant recorder and a live ESPHome log. 24 burn cycles, 21 of t
   watchdog restarts the ESP after 3 minutes. Whether a software restart clears the wedge, as it seemed to here,
   shows in Link Watchdog Restarts and Boiler Link OK.
 - **False failed ignition.** The 5-minute counter poll at 20:20:41 came during prepurge: attempts had
-  gone up, ignitions had not yet, so Failed Ignitions read 110 for 20 minutes. Counter reads taken during
+  gone up, ignitions had not yet, so Failed Ignitions read one too high for 20 minutes. Counter reads taken during
   prepurge/ignition or in the 30 s after are now skipped.
-- **Firmware behind the repo.** The dashboard's device config is a pasted copy of the package, built
-  2026-10-24 15:13, so Home Assistant showed "Unknown (7)" at every ignition.
 - **No long-term statistics** for the four temperatures and the flame signal. An early firmware sent the
   units garbled (`¬∞F`, `¬µA`) and the recorder kept those as the units. This needs fixing in Home Assistant
   (Developer Tools, Statistics), not in the package.
@@ -366,7 +364,7 @@ From the Home Assistant recorder and a live ESPHome log. 24 burn cycles, 21 of t
 ### Boiler behaviour
 
 From 04:05 to 09:13 the boiler fired 21 times. Many burns were 1-3 minutes, with about 50 s of anti-cycle in
-between. The outlet reached 168-173 F against a 175 F SH1 setpoint just before each burn ended.
+between. The outlet reached within a few degrees of the SH1 setpoint just before each burn ended.
 
 ## Open questions / next steps
 
@@ -376,14 +374,12 @@ between. The outlet reached 168-173 F against a 175 F SH1 setpoint just before e
    35 s prepurge in session 4; whether r129/r115 really are igniter and gas valve, now that the link stays
    up through ignition (needs a capture of the 0-255 block at 1 s); why "set point met" is shown with the outlet below the r146 target; BMS IN and SYS PUMP SPEED
    (both 0 so far); r87, r135 and r136.
-3. Parameter block 1006-1295: read more settings from the installer menu (min/max setpoint, differentials,
-   fan speeds, pump delay, outdoor reset) and match them. Check whether the display's pump delay is 60 s
-   (r81/r132) and min/max fan is 1700/8200.
-4. Register 1311 (2055) and the weekly schedule at 1223-1250.
-5. Done in session 3: no MODB-I-O code register exists on the native port; see that section.
+3. Parameter block 1006-1295: most installer settings are now in the map. Still open: min/max fan speed
+   and SH min/max setpoint checked against the display, and TANK MIN SETPT (no register found).
+4. Done in session 3: no MODB-I-O code register exists on the native port; see that section.
    If a lockout ever happens, check whether r84 shows a value from the MODB-I-O lockout table (161-240).
-6. Build the poller: read-only, blocks of at most 50, fast poll of 62-75/80/110/84, slow poll of counters
+5. Build the poller: read-only, blocks of at most 50, fast poll of 62-75/80/110/84, slow poll of counters
    and settings, `lochinvar/status` availability topic, reconnect handling for the adapter wedge.
-7. Safety inputs: catch r120-r126 when a switch trips (or during a lockout) to confirm or drop the
+6. Safety inputs: catch r120-r126 when a switch trips (or during a lockout) to confirm or drop the
    MODB-I-O order. Rerun `tools/analysis/backtest.py` on any new capture.
-8. r147 vs r146: only separable with a system supply sensor fitted.
+7. r147 vs r146: only separable with a system supply sensor fitted.
