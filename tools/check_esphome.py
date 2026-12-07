@@ -133,22 +133,29 @@ def read_ranges(cfg):
 
 def check_reply_lengths(cfg):
     """ESPHome gives a late reply to whichever read is waiting (slave address and function code are all it
-    checks), so every read of the fast controller must have a reply length no other read on the bus has,
-    and every fast entity must drop a reply of any other length (see "Reply length" in boiler.yaml)."""
-    ranges = read_ranges(cfg)
-    if "boiler" not in ranges:
-        return []
-    errors = []
-    lengths = [2 * read.count for reads in ranges.values() for read in reads]
-    for read in ranges["boiler"]:
-        size, span = 2 * read.count, f"r{read.start}-r{read.end - 1}"
-        if lengths.count(size) > 1:
-            errors.append(f"fast read {span}: another read on the bus also returns {size} bytes")
-        guard = f"if (data.size() != {size}) return "
-        for ent in read.members:
-            if not ent.get("lambda", "").lstrip().startswith(guard):
-                errors.append(f"{ent['name']}: lambda must start with `{guard}...` (read {span})")
-    return errors
+    checks), so every read on the bus must have a reply length no other read has, and every entity must
+    drop a reply of any other length (see "Reply length" in boiler.yaml)."""
+    reads = [read for ctrl_reads in read_ranges(cfg).values() for read in ctrl_reads]
+    lengths = [2 * read.count for read in reads]
+
+    def span(read):
+        return f"r{read.start}-r{read.end - 1}"
+
+    def guard(read):
+        return f"if (data.size() != {2 * read.count}) return "
+
+    shared = [
+        f"read {span(read)}: another read on the bus also returns {2 * read.count} bytes"
+        for read in reads
+        if lengths.count(2 * read.count) > 1
+    ]
+    unguarded = [
+        f"{ent['name']}: lambda must start with `{guard(read)}...` (read {span(read)})"
+        for read in reads
+        for ent in read.members
+        if not ent.get("lambda", "").lstrip().startswith(guard(read))
+    ]
+    return shared + unguarded
 
 
 def check_versions():

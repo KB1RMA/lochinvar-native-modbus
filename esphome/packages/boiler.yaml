@@ -47,11 +47,11 @@ modbus:
 
 # Reply length. ESPHome hands a reply to whichever read is waiting if only the slave address and
 # function code match, and a function 03 reply carries no register address. So a reply that comes after
-# send_wait_time lands on the next read, and single-register reads can't tell it apart.
-# The fast group is therefore read as two blocks of different lengths, r62-r84 (23 registers, 46 bytes)
-# and r110-r146 (37 registers, 74 bytes), via reuse_previous_range. Every fast entity starts with
-# `if (data.size() != N) return ...;` and keeps its last value when the reply has the wrong length.
-# tools/check_esphome.py checks the guards and that no other read on this bus has either length.
+# send_wait_time lands on the next read, and only the reply length can show it is the wrong one.
+# Every read on this bus therefore has its own reply length: fast r62-r84 (46 bytes) and r110-r146 (74 bytes),
+# slow r1152-r1196 (90), r1256-r1289 (68), r1291-r1292 (4) and r1302-r1313 (24), joined across gaps with
+# reuse_previous_range. Every entity's lambda starts with `if (data.size() != N) return ...;` and keeps
+# its last value when the reply has the wrong length. tools/check_esphome.py checks both.
 
 modbus_controller:
   - id: boiler
@@ -107,6 +107,7 @@ modbus_controller:
   accuracy_decimals: 0
   entity_category: diagnostic
   lambda: |-
+    if (data.size() != 90) return item->get_raw_state();  // not the r1152-r1196 reply (see "Reply length")
     if (x == 0) return NAN;
     return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -119,6 +120,9 @@ modbus_controller:
   device_class: temperature_delta
   accuracy_decimals: 0
   entity_category: diagnostic
+  lambda: |-
+    if (data.size() != 90) return item->get_raw_state();  // not the r1152-r1196 reply (see "Reply length")
+    return x;
   filters:
     - multiply: 0.04             # temp_delta_f: raw / 25
 
@@ -356,28 +360,53 @@ sensor:
   - <<: *setting_temp_f
     name: SH1 Setpoint
     address: 1287
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
   - <<: *setting_temp_f
     name: SH2 Setpoint
     address: 1288
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
   - <<: *setting_temp_f
     name: SH3 Setpoint
     address: 1289
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
   - <<: *setting_temp_f
     name: DHW Setpoint
     address: 1286
+    reuse_previous_range: true   # across r1284-r1285 (see "Reply length")
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
   - <<: *setting_temp_f
     name: High Limit Auto Reset
     address: 1291
+    lambda: |-
+      if (data.size() != 4) return item->get_raw_state();  // not the r1291-r1292 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
   - <<: *setting_temp_f
     name: High Limit Manual Reset
     address: 1292
+    lambda: |-
+      if (data.size() != 4) return item->get_raw_state();  // not the r1291-r1292 reply (see "Reply length")
+      if (x == 0) return NAN;
+      return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
-  # ---- slow group: installer settings (boiler_slow; reads from 1152-1196 and 1256-1283) ----
+  # ---- slow group: installer settings (boiler_slow; reads r1152-r1196 and r1256-r1289) ----
   # Outdoor reset curves. Each outdoor temperature sits next to its set point; the display lists both
   # temperatures first. SH2 is not exposed: its registers have not been checked against the display.
   - <<: *setting_temp_f
@@ -407,6 +436,7 @@ sensor:
   - <<: *setting_temp_f
     name: SH3 Outdoor Low
     address: 1175
+    reuse_previous_range: true   # across r1169-r1174 (see "Reply length")
 
   - <<: *setting_temp_f
     name: SH3 Setpoint at Outdoor Low
@@ -435,12 +465,17 @@ sensor:
   - <<: *setting_temp_delta_f
     name: Tank Setpoint Diff
     address: 1183
+    reuse_previous_range: true   # across r1182 (see "Reply length")
 
   - &setting_tenths_s
     platform: modbus_controller
     modbus_controller_id: boiler_slow
     name: SH to DHW Switch Time
     address: 1161
+    reuse_previous_range: true   # across r1160 (see "Reply length")
+    lambda: |-
+      if (data.size() != 90) return item->get_raw_state();  // not the r1152-r1196 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_WORD
     unit_of_measurement: s
@@ -457,11 +492,16 @@ sensor:
   - <<: *setting_tenths_s
     name: Anti-Cycle Time
     address: 1157
+    reuse_previous_range: true   # across r1153-r1156 (see "Reply length")
 
   - platform: modbus_controller
     modbus_controller_id: boiler_slow
     name: DHW Max Fan Speed
     address: 1159
+    reuse_previous_range: true   # across r1158 (see "Reply length")
+    lambda: |-
+      if (data.size() != 90) return item->get_raw_state();  // not the r1152-r1196 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_WORD
     unit_of_measurement: "rpm"
@@ -479,6 +519,7 @@ sensor:
   - <<: *setting_temp_delta_f
     name: SH1 Offset
     address: 1191
+    reuse_previous_range: true   # across r1186-r1190 (see "Reply length")
 
   - <<: *setting_temp_delta_f
     name: SH1 Diff
@@ -503,46 +544,78 @@ sensor:
   - <<: *setting_tenths_s
     name: Boiler Pump Delay
     address: 1256
+    reuse_previous_range: auto   # not across r1197-r1255 (the anchor sets true)
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: DHW Pump Delay
     address: 1257
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: System Pump Delay
     address: 1258
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   # Ramp delay: each step's time and firing rate limit. Step 1's time and step 6's limit were checked
   # by changing them; the rest follow by position.
   - <<: *setting_tenths_s
     name: Ramp Delay Step 1 Time
     address: 1272
+    reuse_previous_range: true   # across r1259-r1271 (see "Reply length")
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: Ramp Delay Step 2 Time
     address: 1273
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: Ramp Delay Step 3 Time
     address: 1274
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: Ramp Delay Step 4 Time
     address: 1275
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: Ramp Delay Step 5 Time
     address: 1276
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - <<: *setting_tenths_s
     name: Ramp Delay Step 6 Time
     address: 1277
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
 
   - &setting_ramp_limit
     platform: modbus_controller
     modbus_controller_id: boiler_slow
     name: Ramp Delay Step 1 Limit
     address: 1278
+    lambda: |-
+      if (data.size() != 68) return item->get_raw_state();  // not the r1256-r1289 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_WORD
     unit_of_measurement: "%"
@@ -576,6 +649,9 @@ sensor:
     modbus_controller_id: boiler_slow
     name: Power On Hours
     address: 1302
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     unit_of_measurement: "h"
@@ -588,6 +664,9 @@ sensor:
     id: ignition_attempts
     name: Ignition Attempts
     address: 1304
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     state_class: total_increasing
@@ -599,6 +678,9 @@ sensor:
     id: ignitions
     name: Ignitions
     address: 1306
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     state_class: total_increasing
@@ -618,6 +700,9 @@ sensor:
     modbus_controller_id: boiler_slow
     name: SH Run Time
     address: 1308
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     unit_of_measurement: "h"
@@ -630,6 +715,9 @@ sensor:
     modbus_controller_id: boiler_slow
     name: SH Run Time Low Fire
     address: 1310
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     unit_of_measurement: "h"
@@ -642,6 +730,9 @@ sensor:
     modbus_controller_id: boiler_slow
     name: SH Cycles
     address: 1312
+    lambda: |-
+      if (data.size() != 24) return item->get_raw_state();  // not the r1302-r1313 reply (see "Reply length")
+      return x;
     register_type: holding
     value_type: U_DWORD
     state_class: total_increasing
@@ -825,6 +916,9 @@ binary_sensor:
     modbus_controller_id: boiler_slow
     name: Ramp Delay Enabled
     address: 1152
+    lambda: |-
+      if (data.size() != 90) return item->get_state();  // not the r1152-r1196 reply (see "Reply length")
+      return x;
     register_type: holding
     bitmask: 0x0400
     entity_category: diagnostic
