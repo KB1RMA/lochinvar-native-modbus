@@ -64,6 +64,11 @@ All of these show up in Home Assistant under one device.
 | **Counters** (read every 5 min) | Power On Hours, SH Run Time, SH Cycles, Ignitions, Ignition Attempts, Failed Ignitions |
 | **Health** | Outlet and Flue Sensor Difference (each sensor has two parts, and the boiler faults if they disagree), Boiler Link OK, Controller Online, and a count of link restarts |
 
+Firing Rate uses the boiler's own scale: 10 % is the fan's slowest speed and 100 % its fastest.
+The ramp delay limits use a different one, a share of the fastest fan speed. So a 60 % step limit
+shows as about 55 % Firing Rate, and a 15 % limit is below the lowest fire. The step 6 limit holds
+until the call for heat ends, so it caps every burn. Ours is 87 %, which shows as 85 %.
+
 Live values update every 5 seconds. A few raw values that we haven't figured out yet are hidden by
 default. You can turn them on if you want to help map them.
 

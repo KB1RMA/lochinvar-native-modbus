@@ -35,3 +35,7 @@ updates:
       interval: weekly
     commit-message:
       prefix: deps
+    # One pull request, so pyyaml only moves together with the esphome release that pins it.
+    groups:
+      pip:
+        patterns: ["*"]
