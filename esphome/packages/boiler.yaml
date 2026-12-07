@@ -480,8 +480,8 @@ sensor:
     name: System Pump Delay
     address: 1258
 
-  # Ramp delay: each step's time and firing rate limit. Step 1 and the step 6 limit were checked by
-  # changing them; the rest follow by position.
+  # Ramp delay: each step's time and firing rate limit. Step 1's time and step 6's limit were checked
+  # by changing them; the rest follow by position.
   - <<: *setting_tenths_s
     name: Ramp Delay Step 1 Time
     address: 1272
@@ -705,6 +705,7 @@ text_sensor:
       float s = id(status_code).state;
       if (isnan(s)) return {"Unavailable"};
       switch ((int) s) {
+        case 1: return {"Restarting"};  // a few seconds after a setting is saved at the display
         case 4:
           if (id(anti_cycle).state) return {"Anti-cycle"};
           if (id(heat_demand).state && !id(burner_request).state) return {"Demand, held off"};

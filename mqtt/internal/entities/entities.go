@@ -257,7 +257,7 @@ var All = []Entity{
 	setpoint("high_limit_auto_reset", "High Limit Auto Reset", 1291),
 	setpoint("high_limit_manual_reset", "High Limit Manual Reset", 1292),
 
-	// ---- slow group: installer settings (parameter blocks 1152-1196 and 1272-1283) ----
+	// ---- slow group: installer settings (parameter blocks 1152-1196 and 1256-1283) ----
 	// Outdoor reset curves; each outdoor temperature sits next to its set point. SH2 is left out until
 	// its registers are checked against the display.
 	setpoint("sh1_outdoor_low", "SH1 Outdoor Low", 1163),

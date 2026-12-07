@@ -98,6 +98,7 @@ func TestBoilerStatus(t *testing.T) {
 	}{
 		{"Link lost", false, n(9), b(false), b(true), b(true), n(100)},
 		{"Unavailable", true, x, x, x, x, x},
+		{"Restarting", true, n(1), b(false), b(false), b(false), n(0)},
 		{"Anti-cycle", true, n(4), b(true), b(true), b(true), n(100)},
 		{"Demand, held off", true, n(4), b(false), b(true), b(false), n(100)},
 		{"Demand", true, n(4), b(false), b(true), b(true), n(100)},
