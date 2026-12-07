@@ -7,6 +7,8 @@ whether or not a device config includes them.
 import json
 import re
 import sys
+from dataclasses import dataclass, replace
+from functools import reduce
 from pathlib import Path
 
 import yaml
@@ -58,6 +60,104 @@ def check_config(path, cfg, known):
     return [f"{path.relative_to(ROOT)}: {e}" for e in errors]
 
 
+_DWORD_TYPES = ("U_DWORD", "S_DWORD", "U_DWORD_R", "S_DWORD_R", "FP32", "FP32_R")
+_REUSE_ORDER = {"auto": 0, True: 1, False: 2}  # ESPHome's sort order at one address
+_MAX_REGISTERS = 125  # most registers one function 03 read may ask for
+_MAX_OFFSET = 255  # an entity's byte offset in the reply is a uint8_t
+
+
+@dataclass(frozen=True)
+class Read:
+    start: int
+    count: int
+    members: tuple
+    shared: bool = False  # another entity starts at `start` too
+    forced: bool = False  # a member has `reuse_previous_range: false`
+
+    @property
+    def end(self):
+        return self.start + self.count
+
+
+def _width(ent):
+    return 2 if ent.get("value_type") in _DWORD_TYPES else 1
+
+
+def _add(reads, ent):
+    """reads plus one entity, the way RangeBuilder in ESPHome 2026.11.2 (modbus_controller.cpp) places it:
+    reuse the previous entity's register, extend the read (across a gap with `reuse_previous_range: true`),
+    fall inside a read whose start address is shared, share the start address, or start a new read."""
+    addr, width = ent["address"], _width(ent)
+    reuse = ent.get("reuse_previous_range", "auto")
+    if not reads:
+        return (Read(addr, width, (ent,), forced=reuse is False),)
+    r, prev = reads[-1], reads[-1].members[-1]
+    fits = (addr - r.start) * 2 <= _MAX_OFFSET
+    if reuse is not False and (
+        (addr == r.end - _width(prev) and prev["address"] + _width(prev) == r.end and width == _width(prev))
+        or (r.shared and not r.forced and r.start <= addr and addr + width <= r.end and fits)
+    ):
+        return reads[:-1] + (replace(r, members=r.members + (ent,)),)
+    if (
+        reuse is not False
+        and (addr >= r.end if reuse is True else addr == r.end)
+        and addr + width - r.start <= _MAX_REGISTERS
+        and fits
+    ):
+        return reads[:-1] + (replace(r, count=addr + width - r.start, members=r.members + (ent,)),)
+    if addr == r.start:
+        return reads[:-1] + (
+            replace(r, count=max(r.count, width), members=r.members + (ent,), shared=True,
+                    forced=r.forced or reuse is False),
+        )
+    return reads + (Read(addr, width, (ent,), forced=reuse is False),)
+
+
+def _sort_key(ent):
+    return ent["address"], _REUSE_ORDER[ent.get("reuse_previous_range", "auto")]
+
+
+def read_ranges(cfg):
+    """The reads each modbus_controller sends, as {controller id: (Read, ...)} (see _add)."""
+    ents = [
+        ent
+        for platform in ("sensor", "binary_sensor", "text_sensor")
+        for ent in cfg.get(platform, []) or []
+        if ent.get("platform") == "modbus_controller"
+    ]
+    return {
+        ctrl: reduce(_add, sorted((e for e in ents if e["modbus_controller_id"] == ctrl), key=_sort_key), ())
+        for ctrl in {e["modbus_controller_id"] for e in ents}
+    }
+
+
+def check_reply_lengths(cfg):
+    """ESPHome gives a late reply to whichever read is waiting (slave address and function code are all it
+    checks), so every read on the bus must have a reply length no other read has, and every entity must
+    drop a reply of any other length (see "Reply length" in boiler.yaml)."""
+    reads = [read for ctrl_reads in read_ranges(cfg).values() for read in ctrl_reads]
+    lengths = [2 * read.count for read in reads]
+
+    def span(read):
+        return f"r{read.start}-r{read.end - 1}"
+
+    def guard(read):
+        return f"if (data.size() != {2 * read.count}) return "
+
+    shared = [
+        f"read {span(read)}: another read on the bus also returns {2 * read.count} bytes"
+        for read in reads
+        if lengths.count(2 * read.count) > 1
+    ]
+    unguarded = [
+        f"{ent['name']}: lambda must start with `{guard(read)}...` (read {span(read)})"
+        for read in reads
+        for ent in read.members
+        if not ent.get("lambda", "").lstrip().startswith(guard(read))
+    ]
+    return shared + unguarded
+
+
 def check_versions():
     """release-please bumps these together; a mismatch means one was edited by hand. The ESPHome package
     is the "esphome" component (tags esphome-vX.Y.Z); the MQTT bridge in mqtt/ is checked by its tests."""
@@ -86,6 +186,7 @@ def main() -> int:
             continue
         cfg = yaml.load(path.read_text(), Loader=Loader) or {}
         errors += check_config(path, cfg, known)
+        errors += [f"{path.relative_to(ROOT)}: {e}" for e in check_reply_lengths(cfg)]
         n += sum(1 for e in cfg.get("sensor", []) if e.get("platform") == "modbus_controller")
     errors += check_versions()
 
