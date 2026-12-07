@@ -84,6 +84,8 @@ root README) release neither.
 - r140 = 96 burner wanted, 112 held off (no demand, set point met, clocked). Changes 1 s before prepurge.
 - r132 boiler pump output command, 0.01 % (100 % from demand until ~60 s post-pump); r81 is the measured output. Display "Rate Out" volts = r80 / 1000.
 - r137 = 1 anti-cycle after flame-out; r129 igniter (guess), r115 gas valve (guess), r105/r128 blower.
+- Firing rate (r80) is 10-100 % linear in fan speed (1700-8200 rpm); ramp delay limits (1278-1283) are % of
+  max fan speed. Step 1's timer starts with prepurge. The ramp runs only at the start of a demand; step 6's limit caps the rest (85 % rate).
 - Demand with no flame for up to ~11 min is normal. A DHW call with its valve closed showed as demand held on
   for 20+ min with only short burns ending in "set point met".
 
