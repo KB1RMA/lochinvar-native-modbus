@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.4](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.3...esphome-v0.1.4) (2026-12-07)
+
+
+### Bug Fixes
+
+* ESPHome: a late Modbus reply is no longer published as the next read's value. After a reboot one could show the inlet temperature as Outdoor Temperature until the next poll. ([74fa0de](https://github.com/KB1RMA/lochinvar-native-modbus/commit/74fa0dec551cbd529cad527c5705a70753321b3d))
+* ESPHome: settings and lifetime counters also drop a reply of the wrong length, so a late reply can't publish a wrong counter value that Home Assistant would count as a meter reset. ([74fa0de](https://github.com/KB1RMA/lochinvar-native-modbus/commit/74fa0dec551cbd529cad527c5705a70753321b3d))
+* ESPHome: the package now polls the boiler with 2 requests every 5 s (was 9) and 4 every 5 min (was 11), each with its own reply length, and waits up to 600 ms for a reply (was 250 ms). ([74fa0de](https://github.com/KB1RMA/lochinvar-native-modbus/commit/74fa0dec551cbd529cad527c5705a70753321b3d))
+
 ## [0.1.3](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.2...esphome-v0.1.3) (2026-12-07)
 
 
