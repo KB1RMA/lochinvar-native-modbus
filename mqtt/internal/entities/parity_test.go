@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -23,6 +24,21 @@ var renamed = map[string]string{"Link Watchdog Restarts": "Link Reconnects"}
 var combineLambda = map[entities.Combine]string{
 	entities.AbsDiff: "fabsf(id(%[1]s).get_raw_state() - (((int) x & 0x7FFF) - 9468) / 25.0f)",
 	entities.WhileOn: "!id(%[1]s).has_state() || !id(%[1]s).state",
+}
+
+// replyGuard is the first line of every fast-group lambda in boiler.yaml: it drops a reply of the wrong
+// length, which ESPHome can hand to the wrong read (see "Reply length" there). The bridge reads whole
+// blocks and checks each reply's byte count, so the guard has nothing to match here.
+var replyGuard = regexp.MustCompile(`^\s*if \(data\.size\(\) != \d+\) return [^;]*;[^\n]*\n?`)
+
+// lambdaDecoding is a boiler.yaml lambda without its reply guard, or "" when only the guard and
+// `return x;` are left (the value passes through undecoded).
+func lambdaDecoding(lambda string) string {
+	rest := strings.TrimSpace(replyGuard.ReplaceAllString(lambda, ""))
+	if rest == "return x;" {
+		return ""
+	}
+	return rest
 }
 
 // espFilter is one ESPHome filter, e.g. {multiply: 0.01} or {invert: null}.
@@ -192,7 +208,8 @@ func checkEntity(t *testing.T, esp espEntity, ours entities.Entity) {
 		}
 		eq("bit set", ours.Decode(esp.Bitmask).On(), !inverted)
 		eq("bit clear", ours.Decode(0).On(), inverted)
-	case esp.Lambda != "":
+	case lambdaDecoding(esp.Lambda) != "":
+		esp.Lambda = lambdaDecoding(esp.Lambda)
 		// Temperature lambdas: live sensors drop 0x8000 and 0, setpoints only 0.
 		if !strings.Contains(esp.Lambda, "- 9468) / 25") {
 			t.Fatalf("unexpected lambda %q", esp.Lambda)

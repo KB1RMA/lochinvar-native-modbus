@@ -42,8 +42,17 @@ globals:
 modbus:
   id: boiler_modbus
   uart_id: boiler_uart
-  send_wait_time: 250ms          # the boiler answered within ~100-250 ms in testing
+  send_wait_time: 600ms          # the boiler answered within ~100-250 ms in testing; see "Reply length"
   turnaround_time: 100ms         # gap after each reply; the default is 600 ms
+
+# Reply length. ESPHome hands a reply to whichever read is waiting if only the slave address and
+# function code match, and a function 03 reply carries no register address. So a reply that comes after
+# send_wait_time lands on the next read. With 250 ms (the old setting) that happened after a reboot on
+# 2026-12-07: the r73 reply was taken as r75's, and Outdoor Temperature read 146.6 F until the next poll.
+# The fast group is therefore read as two blocks of different lengths, r62-r84 (23 registers, 46 bytes)
+# and r110-r146 (37 registers, 74 bytes), via reuse_previous_range. Every fast entity starts with
+# `if (data.size() != N) return ...;` and keeps its last value when the reply has the wrong length.
+# tools/check_esphome.py checks the guards and that no other read on this bus has either length.
 
 modbus_controller:
   - id: boiler
@@ -128,6 +137,7 @@ sensor:
     state_class: measurement
     accuracy_decimals: 1
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -137,12 +147,14 @@ sensor:
     name: Inlet Temperature
     address: 73
     register_type: holding
+    reuse_previous_range: true   # joins r62-r66 across r67-r72 (see "Reply length")
     value_type: U_WORD
     unit_of_measurement: "°F"
     device_class: temperature
     state_class: measurement
     accuracy_decimals: 1
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -158,6 +170,7 @@ sensor:
     state_class: measurement
     accuracy_decimals: 1
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -167,12 +180,14 @@ sensor:
     name: Outdoor Temperature
     address: 75
     register_type: holding
+    reuse_previous_range: true   # across r74 (see "Reply length")
     value_type: U_WORD
     unit_of_measurement: "°F"
     device_class: temperature
     state_class: measurement
     accuracy_decimals: 1
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -191,8 +206,9 @@ sensor:
     state_class: measurement
     accuracy_decimals: 1
     icon: mdi:thermometer-check
-    reuse_previous_range: true   # read with 137-142 across the unmapped 143-145: one command, not two
+    reuse_previous_range: true   # across the unmapped 143-145 (see "Reply length")
     lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
       if (x == 32768 || x == 0 || x == 43036) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -211,8 +227,9 @@ sensor:
     state_class: measurement
     accuracy_decimals: 1
     entity_category: diagnostic
-    reuse_previous_range: true   # joins the 137-140 read across the unmapped 141
+    reuse_previous_range: true   # across the unmapped 141 (see "Reply length")
     lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
       if (x == 32768 || x == 0 || !id(heat_demand).has_state() || !id(heat_demand).state) return NAN;
       return (((int) x & 0x7FFF) - 9468) / 25.0f;
 
@@ -234,6 +251,7 @@ sensor:
     entity_category: diagnostic
     icon: mdi:thermometer-alert
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0 || isnan(id(outlet_temp).get_raw_state())) return NAN;
       return fabsf(id(outlet_temp).get_raw_state() - (((int) x & 0x7FFF) - 9468) / 25.0f);
 
@@ -251,6 +269,7 @@ sensor:
     entity_category: diagnostic
     icon: mdi:thermometer-alert
     lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
       if (x == 32768 || x == 0 || isnan(id(exhaust_temp).get_raw_state())) return NAN;
       return fabsf(id(exhaust_temp).get_raw_state() - (((int) x & 0x7FFF) - 9468) / 25.0f);
 
@@ -264,6 +283,9 @@ sensor:
     unit_of_measurement: "µA"
     state_class: measurement
     accuracy_decimals: 1
+    lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
+      return x;
     filters:
       - multiply: 0.001
 
@@ -277,6 +299,9 @@ sensor:
     unit_of_measurement: "rpm"
     state_class: measurement
     accuracy_decimals: 0
+    lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
 
   - platform: modbus_controller
     modbus_controller_id: boiler
@@ -284,10 +309,14 @@ sensor:
     name: Firing Rate
     address: 80
     register_type: holding
+    reuse_previous_range: true   # across r76-r79 (see "Reply length")
     value_type: U_WORD
     unit_of_measurement: "%"
     state_class: measurement
     accuracy_decimals: 1
+    lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
+      return x;
     filters:
       - multiply: 0.01
 
@@ -299,10 +328,14 @@ sensor:
     name: Boiler Pump Output
     address: 132
     register_type: holding
+    reuse_previous_range: true   # across r119-r131 (see "Reply length")
     value_type: U_WORD
     unit_of_measurement: "%"
     state_class: measurement
     accuracy_decimals: 0
+    lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
     filters:
       - multiply: 0.01
 
@@ -649,9 +682,13 @@ sensor:
     name: Status Code
     address: 84
     register_type: holding
+    reuse_previous_range: true   # across r81-r83 (see "Reply length")
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: diagnostic
+    lambda: |-
+      if (data.size() != 46) return item->get_raw_state();  // not the r62-r84 reply (see "Reply length")
+      return x;
     on_value:
       - lambda: |-
           id(link_seen_ok) = true;
@@ -668,6 +705,9 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: diagnostic
+    lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
     disabled_by_default: true
 
   - platform: modbus_controller
@@ -679,6 +719,9 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: diagnostic
+    lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
     disabled_by_default: true
 
   - platform: modbus_controller
@@ -690,6 +733,9 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     entity_category: diagnostic
+    lambda: |-
+      if (data.size() != 74) return item->get_raw_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
     disabled_by_default: true
 
 text_sensor:
@@ -730,8 +776,12 @@ binary_sensor:
     name: Heat Demand
     address: 118
     register_type: holding
+    reuse_previous_range: true   # joins r110 across r111-r117 (see "Reply length")
     bitmask: 0x0001
     icon: mdi:thermostat
+    lambda: |-
+      if (data.size() != 74) return item->get_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
 
   # r140 = 96 when the burner is wanted, 112 when held off (no demand, set point met, clocked).
   # The difference is bit 4, set = held off, so the bit is inverted.
@@ -742,6 +792,9 @@ binary_sensor:
     address: 140
     register_type: holding
     bitmask: 0x0010
+    lambda: |-
+      if (data.size() != 74) return !item->get_state();  // not our reply; the invert below flips it back
+      return x;
     filters:
       - invert:
 
@@ -752,8 +805,12 @@ binary_sensor:
     name: Anti-Cycle
     address: 137
     register_type: holding
+    reuse_previous_range: true   # across r133-r136 (see "Reply length")
     bitmask: 0x0001
     icon: mdi:timer-sand
+    lambda: |-
+      if (data.size() != 74) return item->get_state();  // not the r110-r146 reply (see "Reply length")
+      return x;
 
   # Flame signal read 0 with the burner off and 2.1 uA within a second of ignition.
   - platform: template

@@ -58,6 +58,53 @@ def check_config(path, cfg, known):
     return [f"{path.relative_to(ROOT)}: {e}" for e in errors]
 
 
+def read_ranges(cfg):
+    """The reads each modbus_controller sends, worked out the way ESPHome's range builder does: entities
+    sorted by address, a contiguous one extends the read, and one with `reuse_previous_range: true` also
+    extends it across a gap. Returns {controller id: [(start, count, [entities])]}."""
+    by_ctrl = {}
+    for platform in ("sensor", "binary_sensor", "text_sensor"):
+        for ent in cfg.get(platform, []) or []:
+            if ent.get("platform") == "modbus_controller":
+                by_ctrl.setdefault(ent["modbus_controller_id"], []).append(ent)
+    ranges = {}
+    for ctrl, ents in by_ctrl.items():
+        out = []
+        for ent in sorted(ents, key=lambda e: e["address"]):
+            addr = ent["address"]
+            words = 2 if ent.get("value_type") in ("U_DWORD", "S_DWORD", "FP32") else 1
+            reuse = ent.get("reuse_previous_range", "auto")
+            if out:
+                start, count, members = out[-1]
+                end = start + count
+                if addr < end or (addr == end and reuse is not False) or (addr > end and reuse is True):
+                    out[-1] = (start, max(end, addr + words) - start, members + [ent])
+                    continue
+            out.append((addr, words, [ent]))
+        ranges[ctrl] = out
+    return ranges
+
+
+def check_reply_lengths(cfg):
+    """ESPHome gives a late reply to whichever read is waiting (slave address and function code are all it
+    checks), so every read of the fast controller must have a reply length no other read on the bus has,
+    and every fast entity must drop a reply of any other length (see "Reply length" in boiler.yaml)."""
+    ranges = read_ranges(cfg)
+    if "boiler" not in ranges:
+        return []
+    errors = []
+    lengths = [2 * count for reads in ranges.values() for _, count, _ in reads]
+    for start, count, members in ranges["boiler"]:
+        size = 2 * count
+        if lengths.count(size) > 1:
+            errors.append(f"fast read r{start}-r{start + count - 1}: another read on the bus also returns {size} bytes")
+        guard = f"if (data.size() != {size}) return "
+        for ent in members:
+            if not ent.get("lambda", "").lstrip().startswith(guard):
+                errors.append(f"{ent['name']}: lambda must start with `{guard}...` (read r{start}-r{start + count - 1})")
+    return errors
+
+
 def check_versions():
     """release-please bumps these together; a mismatch means one was edited by hand. The ESPHome package
     is the "esphome" component (tags esphome-vX.Y.Z); the MQTT bridge in mqtt/ is checked by its tests."""
@@ -86,6 +133,7 @@ def main() -> int:
             continue
         cfg = yaml.load(path.read_text(), Loader=Loader) or {}
         errors += check_config(path, cfg, known)
+        errors += [f"{path.relative_to(ROOT)}: {e}" for e in check_reply_lengths(cfg)]
         n += sum(1 for e in cfg.get("sensor", []) if e.get("platform") == "modbus_controller")
     errors += check_versions()
 
