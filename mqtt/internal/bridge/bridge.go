@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -382,6 +383,9 @@ func (b *Bridge) pollSlow(now time.Time) error {
 			v[e.Key] = e.Decode(regs[e.Address])
 		}
 		b.set(e.Key, v[e.Key])
+	}
+	if !slices.Contains(failed, SlowBlocks[0]) {
+		b.set(entities.SettingsLastRead, decode.Text(now.UTC().Format(time.RFC3339)))
 	}
 	if b.guard.CountersClean(b.status, now) {
 		b.set(entities.FailedIgnitions, decode.FailedIgnitions(v[entities.IgnitionAttempts], v[entities.Ignitions]))

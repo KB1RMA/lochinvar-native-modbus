@@ -39,6 +39,12 @@ globals:
     restore_value: true
     initial_value: "0"
 
+# A clock for Settings Last Read, in UTC. SNTP works with the native API and with MQTT; until it syncs
+# (a few seconds after boot), Settings Last Read is not stamped.
+time:
+  - platform: sntp
+    id: boiler_time
+
 modbus:
   id: boiler_modbus
   uart_id: boiler_uart
@@ -1116,6 +1122,16 @@ text_sensor:
         default: return {"Unknown (" + to_string((int) s) + ")"};
       }
 
+  # When the settings read (r1152-r1196) last answered, every 5 min. Home Assistant ignores a reading
+  # that repeats the last one, so a setting's own "last updated" stays at the last change; this shows
+  # the settings are still being read. Set from the Ramp Delay Enabled lambda.
+  - platform: template
+    id: settings_last_read
+    name: Settings Last Read
+    device_class: timestamp
+    entity_category: diagnostic
+    update_interval: never
+
 binary_sensor:
   - platform: status
     name: Controller Online
@@ -1179,6 +1195,9 @@ binary_sensor:
     address: 1152
     lambda: |-
       if (data.size() != 90) return item->get_state();  // not the r1152-r1196 reply (see "Reply length")
+      // The settings read answered, so stamp Settings Last Read.
+      auto now = id(boiler_time).utcnow();
+      if (now.is_valid()) id(settings_last_read).publish_state(now.strftime("%Y-%m-%dT%H:%M:%S+00:00"));
       return x;
     register_type: holding
     bitmask: 0x0400

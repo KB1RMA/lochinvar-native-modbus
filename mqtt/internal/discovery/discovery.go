@@ -48,9 +48,14 @@ func (t Topics) State(e entities.Entity) string {
 	}
 }
 
-// Config is an entity's discovery topic.
+// Config is an entity's discovery topic. Home Assistant's MQTT discovery has no text_sensor component:
+// a text reading is a sensor there (ESPHome's text_sensor also shows up as one).
 func (t Topics) Config(e entities.Entity) string {
-	return fmt.Sprintf("%s/%s/%s/%s/config", t.DiscoveryPrefix, e.Component, t.DeviceID, e.Key)
+	component := e.Component
+	if component == entities.TextSensor {
+		component = entities.Sensor
+	}
+	return fmt.Sprintf("%s/%s/%s/%s/config", t.DiscoveryPrefix, component, t.DeviceID, e.Key)
 }
 
 // Device is the discovery "device" block.
