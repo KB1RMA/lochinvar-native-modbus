@@ -1164,7 +1164,9 @@ binary_sensor:
       return x;
 
   # r140 = 96 when the burner is wanted, 112 when held off (no demand, set point met, clocked).
-  # The difference is bit 4, set = held off, so the bit is inverted.
+  # The difference is bit 4, set = held off, so the bit is inverted. That's on a thermostat call. On a BMS
+  # (MODB-I-O) call bit 4 doesn't track the burner and this can stay on for hours between burns (see
+  # docs/reverse-engineering-log.md, 2026-12-17), so Boiler Status shows "Demand" there, not "Demand, held off".
   - platform: modbus_controller
     modbus_controller_id: boiler
     id: burner_request

@@ -366,6 +366,28 @@ From the Home Assistant recorder and a live ESPHome log. 24 burn cycles, 21 of t
 From 04:05 to 09:13 the boiler fired 21 times. Many burns were 1-3 minutes, with about 50 s of anti-cycle in
 between. The outlet reached within a few degrees of the SH1 setpoint just before each burn ended.
 
+## Session 6: r138-r140 on a BMS call (WHB399N, 2026-12-16 to 2026-12-17)
+
+From the evening of 12/16 the boiler was called for space heat over the MODB-I-O (BMS space heat command
+and a 109-110 F water setpoint) instead of the room thermostat input. A read-only logger recorded r138-r140,
+r84, Flame Present and the temperatures on every change.
+
+- **Thermostat call (the two days before, 1-minute history):** as in session 2. Each burn ended near the
+  target + 10 F (about 120 F) and r140 went to 112; it went back to 96 at prepurge, with the outlet near
+  the target - 10 F.
+- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. r140 = 96 from prepurge to
+  the end of a burn (bit 3 clear), 104 (96 + 8) between burns overnight, and 120 (112 + 8) between burns
+  the next morning. The burner kept cycling on the BMS setpoint either way. Bit 4 stayed clear for about
+  10 hours overnight, so Burner Request read on the whole time, and Boiler Status showed "Demand" where it
+  would show "Demand, held off" on a thermostat call.
+- **Unconfirmed:** bit 4 came back as the outdoor sensor climbed past 65-70 F in the morning sun (SH1
+  Outdoor Shutdown is 70 F here). It may follow the boiler's own SH1 logic, which a BMS call overrides.
+- **After a save (r84 = 1):** r138 8, r139 0, r140 0, then 4 / 16 / 112 until the next prepurge put back
+  3 / 24. Each of the three saves relit the burner within about 40 s while r140 read 112, so no r140
+  value predicts that relight.
+- Bit 3 (+8) in r139 and r140 marks the BMS call. r140 is not a burner signal on a BMS call, so the
+  writes package now refuses block writes unless Flame Present is off and r84 = 4.
+
 ## Open questions / next steps
 
 1. Whether other SMART SYSTEM 938 boilers (KHN, WHN, Knight XL, Armor) use the same addresses. A WHB399N does (PR 40).

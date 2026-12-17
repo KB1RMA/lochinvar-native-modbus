@@ -23,8 +23,8 @@ Keep findings in the map, README or CLAUDE.md; the history of how they were foun
   its Allow Writes switch is on, never at boot, and only to a 938FT control (the word 938FT in the firmware string r30-r44). Before each
   write it re-reads the register and its block: CRC must check, the current value must be in its SANE range,
   no-op writes are skipped, the boiler's own limits (r1188, r1189-r1190) and the SH1 curve order apply. Block
-  writes (a save and restart each) are limited to one per 10 min, counted from boot, and refused while the
-  burner is lit or wanted. `tools/check_esphome.py` checks how the gate is wired; `tools/test_writes.py` compiles the
+  writes (a save and restart each) are limited to one per 10 min, counted from boot, and refused unless the
+  boiler is idle (Flame Present off, r84 = 4). `tools/check_esphome.py` checks how the gate is wired; `tools/test_writes.py` compiles the
   checks and runs them, and must catch every broken version in its MUTATIONS list. Never add
   limits, fans, ignition or freeze settings to the whitelist, and never put a write path in `boiler.yaml`,
   the transports or the container. The rule above still holds for sessions here: no writes from scripts or probes.
@@ -105,6 +105,9 @@ root README) release neither.
 - r85 phase timer, 0.1 s, counts down (prepurge 17.7 s, post-purge 11.5 s).
 - r118 = 1 heat demand (any zone; DHW is piped as a zone, so the boiler can't tell which one).
 - r140 = 96 burner wanted, 112 held off (no demand, set point met, clocked). Changes 1 s before prepurge.
+  That holds on a thermostat call. On a BMS (MODB-I-O) call bit 3 is added (r140 104/120, r139 24, r138 3),
+  bit 4 no longer tracks the burner, and after a save the boiler relit with r140 = 112, so r140 is not a
+  burner signal there. See the 2026-12-17 section of docs/reverse-engineering-log.md.
 - r132 boiler pump output command, 0.01 % (100 % from demand until ~60 s post-pump); r81 is the measured output. Display "Rate Out" volts = r80 / 1000.
 - r137 = 1 anti-cycle after flame-out; r129 igniter (guess), r115 gas valve (guess), r105/r128 blower.
 - Firing rate (r80) is 10-100 % linear in fan speed (1700-8200 rpm); ramp delay limits (1278-1283) are % of
