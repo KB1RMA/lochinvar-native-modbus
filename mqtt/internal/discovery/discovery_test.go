@@ -117,6 +117,12 @@ func TestTextSensorsAnnouncedAsSensors(t *testing.T) {
 			t.Errorf("%s config topic %q, want %q", key, got, want)
 		}
 	}
+	if got, want := topics.StaleConfigs(), []string{
+		"homeassistant/text_sensor/lochinvar/" + entities.SettingsLastRead + "/config",
+		"homeassistant/text_sensor/lochinvar/" + entities.BoilerStatus + "/config",
+	}; !slices.Equal(got, want) {
+		t.Errorf("stale configs %q, want %q", got, want)
+	}
 	if p := payload(t, entities.SettingsLastRead); p.DeviceClass != "timestamp" {
 		t.Errorf("settings last read device_class %q, want timestamp", p.DeviceClass)
 	}

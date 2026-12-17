@@ -180,6 +180,9 @@ func (b *Bridge) RepublishAll() error {
 		return err
 	}
 	b.pub.Publish(b.topics.Status(), discovery.Online, true)
+	for _, topic := range b.topics.StaleConfigs() {
+		b.pub.Publish(topic, "", true)
+	}
 	for _, m := range msgs {
 		b.pub.Publish(m.Topic, m.Payload, true)
 	}

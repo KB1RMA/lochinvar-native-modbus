@@ -491,6 +491,10 @@ func TestRepublishAll(t *testing.T) {
 			t.Errorf("RepublishAll did not send %s", want)
 		}
 	}
+	if stale := "homeassistant/text_sensor/lochinvar/boiler_status/config"; !slices.Contains(topics, stale) ||
+		f.out.last[stale] != "" {
+		t.Errorf("RepublishAll did not clear %s", stale)
+	}
 	var p discovery.Payload
 	if err := json.Unmarshal([]byte(f.out.last["homeassistant/sensor/lochinvar/outlet_temp/config"]), &p); err != nil {
 		t.Fatal(err)

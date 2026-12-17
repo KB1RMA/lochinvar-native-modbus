@@ -382,7 +382,7 @@ var All = []Entity{
 
 	// ---- status and the bridge ----
 	// When the installer settings (1152-1196) last answered, so a reading that hasn't changed still shows
-	// it is current. Home Assistant drops repeats of the same value, so the settings' own "last updated"
+	// it is current. The other settings blocks (1197 on) don't move it. Home Assistant drops repeats of the same value, so the settings' own "last updated"
 	// stays at the first read.
 	{
 		Key: SettingsLastRead, Name: "Settings Last Read", Component: TextSensor, Group: Slow,

@@ -58,6 +58,18 @@ func (t Topics) Config(e entities.Entity) string {
 	return fmt.Sprintf("%s/%s/%s/%s/config", t.DiscoveryPrefix, component, t.DeviceID, e.Key)
 }
 
+// StaleConfigs are the topics where earlier versions announced text readings (under text_sensor/, which
+// Home Assistant ignores). Publish an empty retained message to each to clear it from the broker.
+func (t Topics) StaleConfigs() []string {
+	var out []string
+	for _, e := range entities.All {
+		if e.Component == entities.TextSensor {
+			out = append(out, fmt.Sprintf("%s/%s/%s/%s/config", t.DiscoveryPrefix, e.Component, t.DeviceID, e.Key))
+		}
+	}
+	return out
+}
+
 // Device is the discovery "device" block.
 type Device struct {
 	Identifiers  []string `json:"identifiers"`

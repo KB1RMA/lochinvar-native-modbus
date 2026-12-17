@@ -106,7 +106,8 @@ Entities are named after your `friendly_name`, like `sensor.boiler_outlet_temper
 
 The package sets its own clock with SNTP (`time:` with id `boiler_time`), for Settings Last Read. It
 needs to reach an NTP server (`pool.ntp.org` by default). Without one, Settings Last Read stays
-unknown and nothing else changes.
+unknown and nothing else changes. At the first sync after boot it reads the installer settings once
+more, so Settings Last Read doesn't wait 5 minutes.
 
 ### Using MQTT instead of the API
 
