@@ -56,8 +56,11 @@
 # ESPHome: reads and writes go through the modbus_client actions (2026.9+). They don't wait for their replies;
 # what follows a read or write runs from its on_response, on_error, on_no_response or on_not_sent. The hub
 # matches a reply by address, function and length. The lengths here (15, 67, 71, 11) differ from boiler.yaml's.
-# The one-register read of r1700 has the same length as boiler.yaml's, which is harmless: both read r1700, so
-# either reply carries the same value. Every handler checks values.size() as well.
+# The one-register reads of r1700 have the same length as boiler.yaml's. Both read r1700, so a late reply that
+# lands on the other read still carries r1700, but it can be from before a write: the check after a Vacation
+# Mode write could then log that the write didn't take, and the switch shows the old state until the next
+# refresh (5 min). Reading r1700-r1701 instead would avoid this but is a read the boiler hasn't been sent yet.
+# Every handler checks values.size() as well.
 
 globals:
   # Last good read of r1152-r1289 (138 registers) and r1600-r1610 (11), for the numbers' states.

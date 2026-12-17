@@ -8,6 +8,10 @@ Writes switch, Flame Present and Burner Request, millis(), logging), and runs ca
 reaches: a lower TANK MAX, SH limits, an out-of-order curve, a bad CRC, a value the register can't hold,
 the block-write limit, a lit burner, a write that was dropped or already handled.
 
+It also runs the firmware check from controls_refresh on firmware strings (FIRMWARES), and runs
+tools/check_esphome.py's write gate check on broken copies of the package (CHECKER_CASES) to show it
+catches a write outside controls_commit's ctl_go checks.
+
 Then it breaks the package on purpose (MUTATIONS below) and checks that every broken version fails, so
 the cases keep proving something. --quick skips that part.
 
@@ -22,6 +26,9 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_esphome  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WRITES = ROOT / "esphome" / "packages" / "writes.yaml"
@@ -50,6 +57,8 @@ MUTATIONS = [
     ("id(ctl_verify_reg) = r;", "id(ctl_verify_reg) = 0;"),
     ("{1181, 0x8000 | (9468 + 120 * 25), 0x8000 | (9468 + 180 * 25)}", "{1181, 0x8000 | (9468 + 120 * 25), 0x8000 | (9468 + 240 * 25)}"),
     ("{1608, 0, 300}", "{1608, 0, 301}"),
+    ('(" " + fw + " ").find(" 938FT ")', 'fw.find("938")'),
+    ("{char(w & 0xFF), char(w >> 8)}", "{char(w >> 8), char(w & 0xFF)}"),
 ]
 
 # What each setting may be written to, in its own units, as esphome/README.md lists them. The gate is
@@ -68,6 +77,14 @@ class Loader(yaml.SafeLoader):
 Loader.add_constructor("!lambda", lambda loader, node: node.value)
 Loader.add_constructor("!secret", lambda loader, node: node.value)
 Loader.add_constructor("!include", lambda loader, node: node.value)
+
+
+def find_lambda(node, marker):
+    """The first lambda text anywhere in node that contains marker."""
+    if isinstance(node, str):
+        return node if marker in node else None
+    items = node.values() if isinstance(node, dict) else node if isinstance(node, list) else []
+    return next((x for x in (find_lambda(v, marker) for v in items) if x is not None), None)
 
 
 def first_lambda(cfg, script_id):
@@ -126,6 +143,9 @@ static void gate(int reg, int raw) {
 static void commit() {
 """ + first_lambda(cfg, "controls_commit") + r"""
 }
+static void fwcheck(const std::vector<uint16_t> &values) {
+""" + find_lambda(cfg["script"], "id(ctl_fw_checked) = true") + r"""
+}
 static void dump(const std::vector<uint16_t> &v) {
   std::cout << v.size();
   for (auto x : v) std::cout << ' ' << x;
@@ -134,6 +154,7 @@ static void dump(const std::vector<uint16_t> &v) {
 // One case per line on stdin:
 //   gate REG RAW ALLOW FW_OK LAST_MS NOW_MS
 //   commit REG VAL BASE ALLOW NOW_MS LAST_MS FLAME BURNER KNOWN BUSY COMMITTED N W0 W1 ...
+//   fw N W0 W1 ...  (r30-r44 as read)
 int main() {
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -155,6 +176,13 @@ int main() {
       gate(reg, raw);
       std::cout << ctl_pending_reg << ' ' << ctl_pending_val << ' ' << ctl_busy << ' ' << ctl_committed << ' '
                 << ctl_snap.size() + ctl_wpart.size() + ctl_write_a.size() + ctl_write_b.size() << '\n';
+    } else if (op == "fw") {
+      int n;
+      in >> n;
+      std::vector<uint16_t> v(n);
+      for (auto &x : v) in >> x;
+      fwcheck(v);
+      std::cout << ctl_fw_checked << ' ' << ctl_fw_ok << '\n';
     } else {
       int reg, val, base, allow, flame, burner, known, busy, committed, n;
       uint32_t now, last;
@@ -255,6 +283,28 @@ def encode(reg, x):
     return temp(x)
 
 
+def fw_words(text, swap=False):
+    """A firmware string as r30-r44 hold it: two characters per register, low byte first, NUL padded."""
+    b = text.encode().ljust(30, b"\0")[:30]
+    return [(b[i] << 8 | b[i + 1]) if swap else (b[i] | b[i + 1] << 8) for i in range(0, 30, 2)]
+
+
+# r30-r44 as read from the KHB155N (captures/holding_registers_slave1.csv): "SIT 547_00 May 15 2018 938FT \0".
+KHB155N_FW = [18771, 8276, 13365, 24375, 12336, 19744, 31073, 12576, 8245, 12338, 14385, 14624, 14387, 21574, 32]
+assert KHB155N_FW == fw_words("SIT 547_00 May 15 2018 938FT ")
+
+# (name, r30-r44, writes allowed?)
+FIRMWARES = [
+    ("KHB155N as read", KHB155N_FW, True),
+    ("938FT alone", fw_words("938FT"), True),
+    ("938FT then padding", fw_words("SIT 547_00 May 15 2018 938FT"), True),
+    ("938 without FT", fw_words("SIT 547_00 May 15 2018 938"), False),
+    ("938FT inside a longer word", fw_words("SIT 547_00 May 15 2018 938FTX"), False),
+    ("938FT after a digit", fw_words("SIT 547_00 May 15 2018 1938FT"), False),
+    ("high byte first", fw_words("SIT 547_00 May 15 2018 938FT", swap=True), False),
+    ("blank", fw_words(""), False),
+]
+
 T = 600000  # the block-write limit, ms
 LATER = 10 * T  # long after boot and any block write
 
@@ -341,6 +391,7 @@ def run_cases(exe):
         b = c["block"]
         text += (f"commit {c['reg']} {c['val']} {c['base']} {c['allow']} {c['now']} {c['last']} {c['flame']} "
                  f"{c['burner']} {c['known']} {c['busy']} {c['committed']} {len(b)} {' '.join(map(str, b))}\n")
+    text += "".join(f"fw {len(w)} {' '.join(map(str, w))}\n" for _, w, _ in FIRMWARES)
     out = subprocess.run([str(exe)], input=text, capture_output=True, text=True, check=True).stdout.splitlines()
     errors = []
     for i, (args, want, frag) in enumerate(GATES):
@@ -387,7 +438,86 @@ def run_cases(exe):
             w[132] = crc16(w[:132])
             if a != w[:67] or b != w[67:]:
                 errors.append(f"{name}: main block halves wrong")
+    o += 4 * len(cases)
+    for i, (name, _, want) in enumerate(FIRMWARES):
+        checked, ok = map(int, out[o + 2 * i].split())
+        if not checked or bool(ok) != want:
+            errors.append(f"firmware {name}: checked={checked} ok={ok}, log '{out[o + 2 * i + 1]}' (want ok={int(want)})")
     return errors
+
+
+# --- check_esphome.py's write gate check, on broken copies of the package
+
+GATED_ERROR = "outside controls_commit"
+WRITE = {"modbus_client.write_single_register": {"modbus_id": "boiler_modbus", "address": 1,
+                                                 "start_address": check_esphome.PENDING, "value": 1}}
+
+
+def gated(*actions, condition="return id(ctl_go);"):
+    return {"if": {"condition": {"lambda": condition}, "then": list(actions)}}
+
+
+def with_interval(cfg, *actions):
+    return {**cfg, "interval": [{"interval": "1min", "then": list(actions)}]}
+
+
+def with_set_action(cfg, *actions):
+    n, *rest = cfg["number"]
+    return {**cfg, "number": [{**n, "set_action": n["set_action"] + list(actions)}, *rest]}
+
+
+def with_else(cfg, *actions):
+    """controls_commit with actions in the `else:` of its first ctl_go `if`."""
+    def is_go_if(a):
+        return isinstance(a, dict) and "ctl_go" in str(a.get("if", {}).get("condition", ""))
+
+    def patch(script):
+        if script.get("id") != "controls_commit":
+            return script
+        i = next(i for i, a in enumerate(script["then"]) if is_go_if(a))
+        a = script["then"][i]
+        return {**script, "then": [*script["then"][:i], {"if": {**a["if"], "else": list(actions)}}, *script["then"][i + 1:]]}
+
+    return {**cfg, "script": [patch(s) for s in cfg["script"]]}
+
+
+def text_change(old, new):
+    def change(text):
+        assert old in text, f"CHECKER_CASES: text not found in writes.yaml: {old!r}"
+        return text.replace(old, new, 1)
+    return change
+
+
+# (name, change to the text, change to the parsed config). Each must make check_esphome.py report a write
+# outside controls_commit's ctl_go checks.
+CHECKER_CASES = [
+    ("bare write in interval", None, lambda c: with_interval(c, WRITE)),
+    ("ctl_go-gated write in interval", None, lambda c: with_interval(c, gated(WRITE))),
+    ("ctl_go-gated write in a number's set_action", None, lambda c: with_set_action(c, gated(WRITE))),
+    ("write in the else of controls_commit's ctl_go if", None, lambda c: with_else(c, WRITE)),
+    ("negated ctl_go", text_change("return id(ctl_go) && id(ctl_pending_reg) == 1608",
+                                   "return !id(ctl_go) && id(ctl_pending_reg) == 1608"), None),
+    ("ctl_go || true", text_change("id(ctl_write_b).size() == 66;", "id(ctl_write_b).size() == 66 || true;"), None),
+    ("early return before ctl_go", text_change("return id(ctl_go) && ((r >= 1286",
+                                               "if (r) return true;\n              return id(ctl_go) && ((r >= 1286"), None),
+    ("ctl_go set in the condition", text_change("return id(ctl_go) && ((r >= 1286",
+                                                "id(ctl_go) = true;\n              return id(ctl_go) && ((r >= 1286"), None),
+]
+
+
+def check_checker(text):
+    """check_esphome.py's gate check passes the real package and fails every CHECKER_CASES copy."""
+    known = check_esphome.known_addresses(yaml.safe_load((ROOT / "registers" / "controller.yaml").read_text()))
+
+    def gate_errors(t, cfg_change=None):
+        cfg = yaml.load(t, Loader=check_esphome.Loader)
+        cfg = cfg_change(cfg) if cfg_change else cfg
+        return [e for e in check_esphome.check_writes(check_esphome.WRITES, cfg, known) if GATED_ERROR in e]
+
+    base = [f"check_esphome.py flags the real writes.yaml: {e}" for e in gate_errors(text)]
+    missed = [f"check_esphome.py missed: {name}" for name, tc, cc in CHECKER_CASES
+              if not gate_errors(tc(text) if tc else text, cc)]
+    return base + missed
 
 
 def build_and_run(text, tmp, tag):
@@ -418,7 +548,7 @@ def check_numbers(cfg):
 
 def main():
     text = WRITES.read_text(encoding="utf-8")
-    num_errors = check_numbers(yaml.load(text, Loader=Loader))
+    num_errors = check_numbers(yaml.load(text, Loader=Loader)) + check_checker(text)
     for e in num_errors:
         print("FAIL:", e)
     if num_errors:
@@ -430,7 +560,8 @@ def main():
             sys.exit("the lambdas from writes.yaml didn't compile in the test program")
         for e in errors:
             print("FAIL:", e)
-        print(f"{len(GATES)} gate cases, {len(commit_cases())} commit cases, {len(errors)} failures")
+        print(f"{len(GATES)} gate cases, {len(commit_cases())} commit cases, {len(FIRMWARES)} firmware cases, "
+              f"{len(CHECKER_CASES)} checker cases, {len(errors)} failures")
         if errors or "--quick" in sys.argv:
             return 1 if errors else 0
         missed = 0

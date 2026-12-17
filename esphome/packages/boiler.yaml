@@ -69,7 +69,8 @@ modbus:
 # slow r1152-r1196 (90), r1256-r1289 (68), r1291-r1292 (4) and r1302-r1317 (32), and on their own
 # controllers r1197-r1222 (52), r1252-r1255 (8), r1602-r1608 (14) and r1700 (2), joined across gaps with
 # reuse_previous_range. Every entity's lambda starts with `if (data.size() != N) return ...;` and keeps
-# its last value when the reply has the wrong length. tools/check_esphome.py checks both.
+# its last value when the reply has the wrong length. tools/check_esphome.py checks both. The one exception
+# is the opt-in writes package, whose one-register r1700 reads match boiler_slow_1700's length (see its header).
 
 modbus_controller:
   - id: boiler

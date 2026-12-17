@@ -10,8 +10,8 @@ flame signal, firing rate, status and lifetime counters. It sends them to Home A
 or the ESPHome API, and the sensors show up on their own.
 
 Out of the box it only reads. If you want, an optional ESPHome package can also change a short list of
-settings, like set points and vacation mode. Nothing here can turn the boiler on or off. See
-[Reading and changing settings](#reading-and-changing-settings).
+settings, like set points and vacation mode. It has no on/off switch for the boiler, though some
+changes make the burner light once. See [Reading and changing settings](#reading-and-changing-settings).
 
 > [!WARNING]
 > **This is not an official Lochinvar project.** Lochinvar did not make it and does not support it.
@@ -115,7 +115,7 @@ What keeps it careful:
 - It reads the setting again before each change and refuses if anything looks off: a bad checksum, a
   value that doesn't fit, a different controller, or a value outside the boiler's own limits.
 - Changes that make the control save and restart are refused while the burner is on, and limited to one
-  every 10 minutes.
+  every 10 minutes. If a zone is calling, each one makes the burner light once and run to its off point.
 - The boiler's own safety controls still run as normal.
 
 > [!IMPORTANT]
@@ -227,8 +227,8 @@ in between means it is short cycling.
 See [Not the MODB-I-O board](#not-the-modb-i-o-board).
 
 **Can it change my set point or turn the boiler on?** It can change the set points and a few other
-settings if you add the optional writes package. It can't turn the boiler on or off. See
-[Reading and changing settings](#reading-and-changing-settings).
+settings if you add the optional writes package. It has no on/off switch, but if a zone is calling,
+some changes make the burner light once. See [Reading and changing settings](#reading-and-changing-settings).
 
 **Will it work on my Armor, Knight XL, KHN or WHN?** Probably, if it has the same display and port.
 We haven't tested those yet. See [Which boilers this works on](#which-boilers-this-works-on).
