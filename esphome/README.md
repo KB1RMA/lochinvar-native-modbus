@@ -124,7 +124,7 @@ mqtt:
 ### Pinning and updating
 
 The `@esphome-v...` at the end of each line locks you to one release, so your setup won't change by
-surprise. To update, change the version in **both** lines and click **Install**. See
+surprise. To update, change the version in **every** line and click **Install**. See
 [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ### Changing the package
@@ -170,11 +170,84 @@ If the link stays down for 3 minutes, the ESP restarts itself. "Link Watchdog Re
 often that happened. If restarts don't bring it back, unplug the boiler's USB cable and plug it back
 in.
 
+## Changing settings (opt-in writes)
+
+Everything above only reads. If you also want to change a few settings from Home Assistant, there is a
+separate package for that, `packages/writes.yaml`. You only get it if you add it yourself, so read this
+first.
+
+Add it under the other two packages:
+
+```yaml
+packages:
+  transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.1.5 # x-release-please-version
+  boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.1.5 # x-release-please-version
+  writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.1.5 # x-release-please-version
+```
+
+Then turn on **Allow Writes**. It's with the device's configuration entities in Home Assistant, and it
+starts off. While it's off, every change is refused and the ESP log says so. It keeps its setting across
+restarts, and turning it on or off sends nothing to the boiler. Turn it off any time you want the boiler
+left alone.
+
+What you can change:
+
+| Setting | Register | Range | How it's written |
+|---|---|---|---|
+| DHW Tank Setpoint | r1286 | 110-140 °F | One register |
+| SH1, SH2 and SH3 Setpoint | r1287-r1289 | 70-140 °F | One register |
+| Vacation Mode | r1700 | Off or on | One register |
+| SH1 outdoor reset curve: Outdoor Low, Setpoint at Outdoor Low, Outdoor High, Setpoint at Outdoor High, Outdoor Shutdown | r1163-r1167 | Per setting, inside the display's own ranges | Whole settings block |
+| DHW Boiler Setpoint | r1181 | 120-180 °F | Whole settings block |
+| Boost Temperature | r1252 | 0-30 °F | Whole settings block |
+| Boiler Pump Delta T | r1262 | 10-40 °F | Whole settings block |
+| Boiler Pump Standby Volts | r1608 | 0-3.0 V | Whole pump block |
+
+Nothing else can be written. High limits, fan speeds, ignition and freeze protection are never on the list,
+and a value outside its range is refused. (A block write does send the rest of its block back too, unchanged,
+exactly as just read.) The boiler's own limits apply too: the tank setpoint can't go above
+TANK MAX SETPT, the SH setpoints (and the setpoints on the SH1 curve) stay between MIN and MAX SH SETPT, and
+the SH1 curve has to stay in order (Outdoor Low below Outdoor High, and so on).
+
+What to expect:
+
+- Before every write, the ESP reads the setting again. If the boiler already holds that value, nothing is
+  written. If the current value isn't something that setting can hold, or the controller's firmware string
+  doesn't say it's a 938 control, the write is refused: that would mean a different register layout.
+- A one-register setting changes right away and doesn't restart anything, so there's no limit on how
+  often (vacation mode on an away automation is fine). The boiler does keep them (vacation mode survives a
+  power cycle), so don't drive them from a control loop.
+- Most settings sit in a block guarded by a checksum, and the boiler ignores a write to one register
+  there. So the ESP reads the whole block, checks its checksum, changes the one value, works out the new
+  checksum and writes the block back. The boiler then saves and restarts its control for about 2 s, the
+  same as when you save a setting at the display. The link drops for up to a minute and the readings come
+  back by themselves. If a zone is calling, the restart also makes the burner light once and run up to its
+  off point (15 s to 2 min on ours), even if it was holding off: one more ignition per block change.
+  Because each one is a save and a restart, block changes are refused while the burner is lit or about to
+  light (Flame Present, Burner Request), and limited to one every 10 minutes, none in the first 10 minutes
+  after the ESP starts. The log says why a change was refused; try again later. Don't put these on a
+  frequent automation.
+- If the checksum read from the boiler doesn't add up, nothing is written. A block sent with a wrong
+  checksum is acknowledged and dropped by the boiler, so it changes nothing.
+- One change at a time: each waits for the one before it to finish.
+- The settings here are read every 5 minutes (and right after a change), so a change made at the display
+  shows up within 5 minutes.
+- The number in Home Assistant is what the boiler reports after the write, not what you typed, and the
+  ESP log says whether the write took. If the read right after a block write fails (the restart), it's
+  tried again every 30 s.
+- Nothing is written when the ESP starts up. If you use MQTT, don't send retained commands to these
+  entities: the broker would send a retained command again every time the ESP reconnects.
+
+This was worked out and tested on a WHB399N with firmware SIT 547_00. Other models or firmware could
+differ, so watch the display the first time you change something. The Docker container can't write
+at all.
+
 ## Files
 
 | Path | What it is |
 |---|---|
 | `packages/boiler.yaml` | The package: Modbus setup and every entity. Read-only. |
+| `packages/writes.yaml` | Optional: changes a short list of settings. See [Changing settings](#changing-settings-opt-in-writes). |
 | `packages/usb-ft232.yaml` | Transport: the ESP32-S3 as USB host for the boiler's FT232R chip |
 | `packages/uart.yaml` | Transport: the ESP32's own UART pins (untested) |
 | `lochinvar.yaml` | A complete device config built from the packages |
