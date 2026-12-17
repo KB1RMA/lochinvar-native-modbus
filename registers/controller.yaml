@@ -232,7 +232,7 @@ settings:
   - {name: boiler_pump_max_volts, address: 1607, encoding: centivolts, confidence: confirmed, note: "display BLR PUMP MAX V; confirmed by changing it at the display"}
   - {name: boiler_pump_standby_volts, address: 1608, encoding: centivolts, confidence: confirmed, note: "display BLR PUMP STB V, the 0-10 V signal a variable-speed boiler pump gets with no demand (90 = 0.90 V, which the status screen shows as BLR PUMP OUT 9 %); confirmed by changing it at the display"}
   - {name: pump_block_checksum, address: 1610, encoding: u16, confidence: confirmed, note: "CRC-16/MODBUS over r1600-r1609, same algorithm as 1284; reproduced exactly for each change in the block. Not published"}
-  - {name: vacation_mode, address: 1700, encoding: u16, confidence: confirmed, note: "display VACATION MODE (User menu and General): 0 = off, 1 = on. Confirmed by changing it at the display. Outside the CRC blocks; r1701 reads 65535"}
+  - {name: vacation_mode, address: 1700, encoding: u16, confidence: confirmed, note: "display VACATION MODE (User menu and General): 0 = off, 1 = on. Confirmed by changing it at the display. Outside the CRC blocks; r1701 reads 65535 with Vacation off and on (r1700-r1701 read together answers), probably unused"}
 
 info:
   - {name: firmware_string, address: 30, words: 15, encoding: ascii_swapped, confidence: confirmed, note: "SIT 547_00 May 15 2018 938FT"}
