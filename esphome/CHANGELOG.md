@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.5...esphome-v0.2.0) (2026-12-17)
+
+
+### Features
+
+* **esphome:** opt-in writes package for a short list of settings ([#46](https://github.com/KB1RMA/lochinvar-native-modbus/issues/46)) ([10a8802](https://github.com/KB1RMA/lochinvar-native-modbus/commit/10a8802f991471b85970eb071912fe7932282212))
+
+
+### Miscellaneous Chores
+
+* **esphome:** tighten writes checks and reframe docs after [#46](https://github.com/KB1RMA/lochinvar-native-modbus/issues/46) ([#48](https://github.com/KB1RMA/lochinvar-native-modbus/issues/48)) ([810ab51](https://github.com/KB1RMA/lochinvar-native-modbus/commit/810ab51227936e945d65d90b77fd7098baee85d2))
+
 ## [0.1.5](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.4...esphome-v0.1.5) (2026-12-17)
 
 
