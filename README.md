@@ -166,6 +166,26 @@ Use this project if you want detailed monitoring for free, and the odd settings 
 MODB-I-O board if you need to turn the boiler on or off, drive its set point live, need official fault
 codes, or are wiring it into a building system.
 
+## Not CON·X·US
+
+CON·X·US (also sold as Remote Connect) is Lochinvar's own way to watch and set up a boiler from a phone.
+It is an add-on board that goes inside the boiler. It plugs into the flat ribbon cable between the
+control and the display. It sends the boiler's data to Lochinvar's cloud, and you use their app.
+
+| | CON·X·US | This project |
+|---|---|---|
+| Made by | Lochinvar, and they support it | Not Lochinvar. Community-made |
+| Cost | You buy the board and fit it inside the boiler | Free. A USB cable into the display |
+| Connects to | The ribbon cable between control and display | The PC Connection USB port |
+| Where your data goes | Lochinvar's cloud and phone app | Your own Home Assistant. No cloud |
+| Needs internet | Yes | No |
+| Settings | Changes most settings from the app | Read-only by default. An opt-in ESPHome package changes a short list |
+| Alerts | Email or text for a lockout, when the boiler limits itself, or when a setting changes | Anything you build in Home Assistant. Lockout codes not found yet |
+
+The two use different connections, so they should work on the same boiler. We haven't tried it. If you
+have both, please [open an issue](https://github.com/KB1RMA/lochinvar-native-modbus/issues/new) and tell
+us how it goes.
+
 ## Which boilers this works on
 
 This project uses the same port as Lochinvar's Windows service program for the SMART SYSTEM control
@@ -226,6 +246,9 @@ in between means it is short cycling.
 **Do I need the MODB-I-O board?** No. This project uses the USB port that is already on the display.
 See [Not the MODB-I-O board](#not-the-modb-i-o-board).
 
+**Do I need CON·X·US?** No. CON·X·US is Lochinvar's add-on board and cloud app. This project reads
+the boiler through the USB port and keeps the data in Home Assistant. See [Not CON·X·US](#not-conxus).
+
 **Can it change my set point or turn the boiler on?** It can change the set points and a few other
 settings if you add the optional writes package. It has no on/off switch, but if a zone is calling,
 some changes make the burner light once. See [Reading and changing settings](#reading-and-changing-settings).
@@ -278,6 +301,9 @@ packages.
 
 Afterwards, `tools/analysis/backtest.py` checks the register map against your log. To share what you
 found, open an issue and describe it.
+
+**Have CON·X·US?** Its app can change settings the display hides. Change one in the app while the
+logger runs, and type a note saying what you changed. The log then shows which register holds it.
 
 > [!NOTE]
 > Logs go into `captures/`, which is not part of the repo, so they stay on your computer. Please don't
