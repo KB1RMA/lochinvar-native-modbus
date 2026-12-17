@@ -57,7 +57,13 @@ never copy the sensors into your own file.
    packages:
      transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.2.0 # x-release-please-version
      boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.2.0 # x-release-please-version
+     # To change a few settings too, remove the # in front of the next line.
+     # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.2.0 # x-release-please-version
    ```
+
+   With two lines it only reads. The third line adds the optional writes package. It still writes
+   nothing until you turn on the **Allow Writes** switch in Home Assistant. Read
+   [Changing settings](#changing-settings-opt-in-writes) first.
 
 4. Make sure the `esp32:` block uses the ESP-IDF framework (`type: esp-idf`). The USB host needs it.
 5. Click **Install**. The first time, plug the board's **COM** port into your computer and choose
@@ -99,7 +105,13 @@ wifi:
 packages:
   transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.2.0 # x-release-please-version
   boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.2.0 # x-release-please-version
+  # To change a few settings too, remove the # in front of the next line.
+  # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.2.0 # x-release-please-version
 ```
+
+As shown, it only reads. Turn on the `writes:` line to also change a short list of settings, like set
+points and vacation mode. Then turn on the **Allow Writes** switch in Home Assistant. Until you do,
+every change is refused. See [Changing settings](#changing-settings-opt-in-writes) first.
 
 Entities are named after your `friendly_name`, like `sensor.boiler_outlet_temperature` and
 `binary_sensor.boiler_heat_demand`. The [main README](../README.md#what-you-get) lists them all.
@@ -181,7 +193,8 @@ first.
 > This was worked out and tested on one boiler, a WHB399N with firmware SIT 547_00. Other models or
 > firmware could differ. Watch the display the first time you change something.
 
-Add it under the other two packages:
+Add it under the other two packages. If you started from an example above, just remove the `#` in
+front of its `writes:` line:
 
 ```yaml
 packages:
