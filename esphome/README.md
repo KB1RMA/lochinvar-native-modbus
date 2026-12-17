@@ -131,8 +131,9 @@ surprise. To update, change the version in **every** line and click **Install**.
 
 You can override anything in the package from your own config, the usual ESPHome way. For example,
 add filters to a sensor by its `id` (like `outlet_temp`), or change `update_interval`. Look in
-[`packages/boiler.yaml`](packages/boiler.yaml) for the ids. Please don't add anything that writes to
-the boiler.
+[`packages/boiler.yaml`](packages/boiler.yaml) for the ids. To change boiler settings, use the
+[writes package](#changing-settings-opt-in-writes) instead of adding your own writes. It has checks a
+home-made write would skip.
 
 ### Choosing a transport
 
@@ -176,6 +177,10 @@ Everything above only reads. If you also want to change a few settings from Home
 separate package for that, `packages/writes.yaml`. You only get it if you add it yourself, so read this
 first.
 
+> [!CAUTION]
+> This was worked out and tested on one boiler, a WHB399N with firmware SIT 547_00. Other models or
+> firmware could differ. Watch the display the first time you change something.
+
 Add it under the other two packages:
 
 ```yaml
@@ -209,11 +214,18 @@ exactly as just read.) The boiler's own limits apply too: the tank setpoint can'
 TANK MAX SETPT, the SH setpoints (and the setpoints on the SH1 curve) stay between MIN and MAX SH SETPT, and
 the SH1 curve has to stay in order (Outdoor Low below Outdoor High, and so on).
 
+> [!WARNING]
+> Every change to a whole-block setting makes the control save and restart, like a save at the display.
+> If a zone is calling, the restart also makes the burner light once and run up to its off point (15 s
+> to 2 min on ours), even if it was holding off. That's one more ignition per change, so don't put these
+> on a frequent automation.
+
 What to expect:
 
 - Before every write, the ESP reads the setting again. If the boiler already holds that value, nothing is
   written. If the current value isn't something that setting can hold, or the controller's firmware string
-  doesn't say it's a 938 control, the write is refused: that would mean a different register layout.
+  doesn't have 938FT in it (a 938 Fire Tube control), the write is refused: that would mean a different
+  register layout.
 - A one-register setting changes right away and doesn't restart anything, so there's no limit on how
   often (vacation mode on an away automation is fine). The boiler does keep them (vacation mode survives a
   power cycle), so don't drive them from a control loop.
@@ -221,12 +233,9 @@ What to expect:
   there. So the ESP reads the whole block, checks its checksum, changes the one value, works out the new
   checksum and writes the block back. The boiler then saves and restarts its control for about 2 s, the
   same as when you save a setting at the display. The link drops for up to a minute and the readings come
-  back by themselves. If a zone is calling, the restart also makes the burner light once and run up to its
-  off point (15 s to 2 min on ours), even if it was holding off: one more ignition per block change.
-  Because each one is a save and a restart, block changes are refused while the burner is lit or about to
-  light (Flame Present, Burner Request), and limited to one every 10 minutes, none in the first 10 minutes
-  after the ESP starts. The log says why a change was refused; try again later. Don't put these on a
-  frequent automation.
+  back by themselves. Because each one is a save and a restart, block changes are refused while the burner
+  is lit or about to light (Flame Present, Burner Request), and limited to one every 10 minutes, none in
+  the first 10 minutes after the ESP starts. The log says why a change was refused; try again later.
 - If the checksum read from the boiler doesn't add up, nothing is written. A block sent with a wrong
   checksum is acknowledged and dropped by the boiler, so it changes nothing.
 - One change at a time: each waits for the one before it to finish.
@@ -235,12 +244,13 @@ What to expect:
 - The number in Home Assistant is what the boiler reports after the write, not what you typed, and the
   ESP log says whether the write took. If the read right after a block write fails (the restart), it's
   tried again every 30 s.
-- Nothing is written when the ESP starts up. If you use MQTT, don't send retained commands to these
-  entities: the broker would send a retained command again every time the ESP reconnects.
+- Nothing is written when the ESP starts up.
 
-This was worked out and tested on a WHB399N with firmware SIT 547_00. Other models or firmware could
-differ, so watch the display the first time you change something. The Docker container can't write
-at all.
+> [!IMPORTANT]
+> If you use MQTT, don't send retained commands to these entities. The broker would send a retained
+> command again every time the ESP reconnects.
+
+The Docker container can't write at all.
 
 ## Files
 

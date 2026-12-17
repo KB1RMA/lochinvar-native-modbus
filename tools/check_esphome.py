@@ -35,6 +35,24 @@ CLIENT_WRITES = {"modbus_client.write_single_register", "modbus_client.write_mul
 CLIENT_READS = {"modbus_client.read_holding_registers"}
 BLOCK_STARTS = {1152, 1219, 1600}
 PENDING = "<lambda return id(ctl_pending_reg);>"
+# An `if` condition that is true only while id(ctl_go) is: it ends `return id(ctl_go);` or
+# `return id(ctl_go) && ...;`, after statements that don't return or touch ctl_go.
+GO_CONDITION = re.compile(r"(.*?)\breturn id\(ctl_go\)\s*(?:&&(.*))?;\s*", re.S)
+INNER_PARENS = re.compile(r"\([^()]*\)")
+
+
+def strip_parens(text):
+    """text without anything in parentheses, so only its top-level operators are left."""
+    stripped = INNER_PARENS.sub("", text)
+    return text if stripped == text else strip_parens(stripped)
+
+
+def requires_go(lam):
+    """True if a condition lambda can only be true while id(ctl_go) is: it returns id(ctl_go) alone or
+    ANDed with more terms, with no top-level ||, ?: or comma that could make it true without it."""
+    m = GO_CONDITION.fullmatch(lam)
+    return (bool(m) and not re.search(r"\breturn\b|ctl_go|[{}#]", m.group(1))
+            and not re.search(r"\|\||[?,;]", strip_parens(m.group(2) or "")))
 # C++ that would write around the checks above.
 RAW_WRITE = re.compile(r"ModbusCommandItem|create_write|queue_pdu|write_single_register\(|write_multiple_registers\(")
 
@@ -133,23 +151,32 @@ def check_writes(path, cfg, known):
         errors.append(f"WHITELIST has registers outside CONTROL_REGISTERS: {sorted(bad)}")
     if bad := regs - known.keys():
         errors.append(f"WHITELIST registers not in registers/controller.yaml: {sorted(bad)}")
-    # Every write action must sit under an `if` whose condition requires id(ctl_go), set only by
-    # controls_commit when every check passed.
-    def writes_under(node, guarded):
-        bad = 0
+    # Every write action, anywhere in the file (scripts, intervals, entity actions), must sit in the
+    # controls_commit script, in the `then:` (not the `else:`) of an `if` whose condition lambda requires
+    # id(ctl_go) (see requires_go), which controls_commit sets only when every check passed.
+    def gates(k, v):
+        cond = v.get("condition") if k == "if" and isinstance(v, dict) else None
+        return isinstance(cond, dict) and isinstance(cond.get("lambda"), str) and requires_go(cond["lambda"])
+
+    def writes(node, guarded=False):
+        """(all write actions, those in the `then:` of an `if` that requires id(ctl_go)) in node."""
         if isinstance(node, dict):
-            for k, v in node.items():
-                if k.startswith("modbus_client.write") and not guarded:
-                    bad += 1
-                g = guarded
-                if k == "if" and isinstance(v, dict) and "id(ctl_go)" in str(v.get("condition", "")):
-                    g = True
-                bad += writes_under(v, g)
+            counts = [(int(is_write), int(is_write and guarded)) for k in node
+                      for is_write in [isinstance(k, str) and k.startswith("modbus_client.write")]]
+            counts += [writes(x, guarded or kk == "then")
+                       for k, v in node.items()
+                       for kk, x in (v.items() if gates(k, v) else [(None, v)])]
         elif isinstance(node, list):
-            bad += sum(writes_under(x, guarded) for x in node)
-        return bad
-    if n := writes_under(cfg.get("script", []), False):
-        errors.append(f"{n} modbus_client write(s) not under an `if` that requires id(ctl_go)")
+            counts = [writes(x, guarded) for x in node]
+        else:
+            counts = []
+        return sum(c[0] for c in counts), sum(c[1] for c in counts)
+    commit = [s for s in cfg.get("script", []) if isinstance(s, dict) and s.get("id") == "controls_commit"]
+    total, _ = writes(cfg)
+    _, gated = writes(commit)
+    if total != gated:
+        errors.append(f"{total - gated} modbus_client write(s) outside controls_commit's `if` blocks that "
+                      "require id(ctl_go)")
     called = {int(r) for r in re.findall(r"reg: (\d+)", text)}
     if bad := called - regs:
         errors.append(f"controls_write called for registers not in WHITELIST: {sorted(bad)}")
