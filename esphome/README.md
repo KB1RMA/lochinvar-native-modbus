@@ -55,10 +55,10 @@ never copy the sensors into your own file.
 
    ```yaml
    packages:
-     transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.1.5 # x-release-please-version
-     boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.1.5 # x-release-please-version
+     transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.2.0 # x-release-please-version
+     boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.2.0 # x-release-please-version
      # To change a few settings too, remove the # in front of the next line.
-     # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.1.5 # x-release-please-version
+     # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.2.0 # x-release-please-version
    ```
 
    With two lines it only reads. The third line adds the optional writes package. It still writes
@@ -103,10 +103,10 @@ wifi:
   password: !secret wifi_password
 
 packages:
-  transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.1.5 # x-release-please-version
-  boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.1.5 # x-release-please-version
+  transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.2.0 # x-release-please-version
+  boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.2.0 # x-release-please-version
   # To change a few settings too, remove the # in front of the next line.
-  # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.1.5 # x-release-please-version
+  # writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.2.0 # x-release-please-version
 ```
 
 As shown, it only reads. Turn on the `writes:` line to also change a short list of settings, like set
@@ -198,9 +198,9 @@ front of its `writes:` line:
 
 ```yaml
 packages:
-  transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.1.5 # x-release-please-version
-  boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.1.5 # x-release-please-version
-  writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.1.5 # x-release-please-version
+  transport: github://KB1RMA/lochinvar-native-modbus/esphome/packages/usb-ft232.yaml@esphome-v0.2.0 # x-release-please-version
+  boiler: github://KB1RMA/lochinvar-native-modbus/esphome/packages/boiler.yaml@esphome-v0.2.0 # x-release-please-version
+  writes: github://KB1RMA/lochinvar-native-modbus/esphome/packages/writes.yaml@esphome-v0.2.0 # x-release-please-version
 ```
 
 Then turn on **Allow Writes**. It's with the device's configuration entities in Home Assistant, and it
