@@ -133,23 +133,28 @@ def check_writes(path, cfg, known):
         errors.append(f"WHITELIST has registers outside CONTROL_REGISTERS: {sorted(bad)}")
     if bad := regs - known.keys():
         errors.append(f"WHITELIST registers not in registers/controller.yaml: {sorted(bad)}")
-    # Every write action must sit under an `if` whose condition requires id(ctl_go), set only by
-    # controls_commit when every check passed.
-    def writes_under(node, guarded):
-        bad = 0
+    # Every write action, anywhere in the file (scripts, intervals, entity actions), must sit in the
+    # controls_commit script under an `if` whose condition requires id(ctl_go), which controls_commit sets
+    # only when every check passed.
+    def writes(node, guarded=False):
+        """(all write actions, those under an `if` that requires id(ctl_go)) in node."""
         if isinstance(node, dict):
-            for k, v in node.items():
-                if k.startswith("modbus_client.write") and not guarded:
-                    bad += 1
-                g = guarded
-                if k == "if" and isinstance(v, dict) and "id(ctl_go)" in str(v.get("condition", "")):
-                    g = True
-                bad += writes_under(v, g)
+            counts = [(int(is_write), int(is_write and guarded)) for k in node
+                      for is_write in [isinstance(k, str) and k.startswith("modbus_client.write")]]
+            counts += [writes(v, guarded or (k == "if" and isinstance(v, dict)
+                                             and "id(ctl_go)" in str(v.get("condition", ""))))
+                       for k, v in node.items()]
         elif isinstance(node, list):
-            bad += sum(writes_under(x, guarded) for x in node)
-        return bad
-    if n := writes_under(cfg.get("script", []), False):
-        errors.append(f"{n} modbus_client write(s) not under an `if` that requires id(ctl_go)")
+            counts = [writes(x, guarded) for x in node]
+        else:
+            counts = []
+        return sum(c[0] for c in counts), sum(c[1] for c in counts)
+    commit = [s for s in cfg.get("script", []) if isinstance(s, dict) and s.get("id") == "controls_commit"]
+    total, _ = writes(cfg)
+    _, gated = writes(commit)
+    if total != gated:
+        errors.append(f"{total - gated} modbus_client write(s) outside controls_commit's `if` blocks that "
+                      "require id(ctl_go)")
     called = {int(r) for r in re.findall(r"reg: (\d+)", text)}
     if bad := called - regs:
         errors.append(f"controls_write called for registers not in WHITELIST: {sorted(bad)}")

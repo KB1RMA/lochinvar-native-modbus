@@ -34,7 +34,8 @@
 #   - Only the registers in WHITELIST below can be written, each only inside its range. Anything else is
 #     refused and logged. High limits, fan speeds, ignition and freeze protection are never on the list.
 #   - Nothing is written while Allow Writes is off.
-#   - Nothing is written unless the controller's firmware string (r30-r44) says it is a 938 control.
+#   - Nothing is written unless the controller's firmware string (r30-r44) has the word 938FT (a 938 Fire Tube
+#     control, the only kind this has been tested on).
 #   - Before every write the ESP reads the register again, with its block. It refuses if the block's CRC
 #     doesn't check out or the register's current value is outside what it can hold (a different layout),
 #     and writes nothing if the boiler already holds the value.
@@ -54,8 +55,9 @@
 #
 # ESPHome: reads and writes go through the modbus_client actions (2026.9+). They don't wait for their replies;
 # what follows a read or write runs from its on_response, on_error, on_no_response or on_not_sent. The hub
-# matches a reply by address, function and length, and the lengths here (15, 67, 71, 11, 1) differ from
-# boiler.yaml's; every handler checks values.size() as well.
+# matches a reply by address, function and length. The lengths here (15, 67, 71, 11) differ from boiler.yaml's.
+# The one-register read of r1700 has the same length as boiler.yaml's, which is harmless: both read r1700, so
+# either reply carries the same value. Every handler checks values.size() as well.
 
 globals:
   # Last good read of r1152-r1289 (138 registers) and r1600-r1610 (11), for the numbers' states.
@@ -126,7 +128,8 @@ script:
   - id: controls_refresh
     mode: single
     then:
-      # Once after boot: the firmware string must say this is a 938 control, or every write is refused.
+      # Once after boot: the firmware string must have the word 938FT (a 938 Fire Tube control), or every write
+      # is refused.
       - if:
           condition:
             lambda: |-
@@ -145,9 +148,10 @@ script:
                         for (char ch : {char(w & 0xFF), char(w >> 8)})
                           if (ch >= 32 && ch <= 126) fw += ch;
                       id(ctl_fw_checked) = true;
-                      id(ctl_fw_ok) = fw.find("938") != std::string::npos;
-                      if (id(ctl_fw_ok)) ESP_LOGI("controls", "firmware \"%s\": a 938 control", fw.c_str());
-                      else ESP_LOGW("controls", "firmware \"%s\" is not a 938 control: every write will be refused", fw.c_str());
+                      // 938FT as a whole word, e.g. "SIT 547_00 May 15 2018 938FT".
+                      id(ctl_fw_ok) = (" " + fw + " ").find(" 938FT ") != std::string::npos;
+                      if (id(ctl_fw_ok)) ESP_LOGI("controls", "firmware \"%s\": a 938FT control", fw.c_str());
+                      else ESP_LOGW("controls", "firmware \"%s\" is not a 938FT control: every write will be refused", fw.c_str());
       - lambda: |-
           id(ctl_part).clear();
       - modbus_client.read_holding_registers:
@@ -293,7 +297,7 @@ script:
           id(ctl_wpart).clear();
           if (!listed) ESP_LOGW("controls", "refused: r%d = %d is not on the whitelist or out of range", reg, raw);
           else if (!allowed) ESP_LOGW("controls", "refused: r%d = %d, Allow Writes is off", reg, raw);
-          else if (!id(ctl_fw_ok)) ESP_LOGW("controls", "refused: r%d = %d, firmware not checked yet or not a 938 control", reg, raw);
+          else if (!id(ctl_fw_ok)) ESP_LOGW("controls", "refused: r%d = %d, firmware not checked yet or not a 938FT control", reg, raw);
           else if (cooling) ESP_LOGW("controls", "refused: r%d = %d, one block write per 10 min, try again in %u s", reg, raw, (unsigned) ((600000 - since) / 1000));
           else ESP_LOGI("controls", "r%d = %d: reading it again before writing", reg, raw);
 

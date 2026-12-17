@@ -9,11 +9,14 @@ software uses it. This project plugs into that port and reads the boiler's live 
 flame signal, firing rate, status and lifetime counters. It sends them to Home Assistant over MQTT
 or the ESPHome API, and the sensors show up on their own.
 
-It is **read-only**. It can't change a setting or turn anything on or off.
+Out of the box it only reads. If you want, an optional ESPHome package can also change a short list of
+settings, like set points and vacation mode. Nothing here can turn the boiler on or off. See
+[Reading and changing settings](#reading-and-changing-settings).
 
+> [!WARNING]
 > **This is not an official Lochinvar project.** Lochinvar did not make it and does not support it.
 > We worked out the data by watching a real boiler and comparing it to the boiler's own screen.
-> Use it at your own risk.
+> Use it at your own risk, and take extra care if you turn on writes.
 
 ## Will it work on my boiler?
 
@@ -91,21 +94,36 @@ default. You can turn them on if you want to help map them.
 This diagram is part of a full example dashboard. It is laid out like the boiler's own screen, and
 the pipes animate while a pump runs. Copy it from [docs/dashboard](docs/dashboard/README.md).
 
-## It only reads, unless you opt in to writes
+## Reading and changing settings
 
-A boiler is a gas appliance, so this matters. Modbus has commands that read values and commands that
-write them. Out of the box, this project only ever sends the read command (function 03).
+A boiler is a gas appliance, so changing its settings deserves care. Modbus has commands that read values
+and commands that write them.
 
-- The ESPHome package has no switches, buttons, number boxes or other controls.
-- The Docker container builds its own Modbus messages, and the only kind it can build is a read.
-- Automatic checks run on every change. They fail if anything that could write to the boiler is added
-  outside the optional writes package.
+**Reading is the default.** The main ESPHome package (`boiler.yaml`) and the Docker container only send
+the read command (function 03). Neither has any switches, number boxes or other controls. Automatic
+checks fail if anything that could write is added to them.
 
-**Optional writes (ESPHome only).** A separate package, `writes.yaml`, can change a short list of settings:
-the SH1-SH3 and DHW set points, the SH1 outdoor reset curve, Boost Temperature, two pump settings and
-Vacation Mode. You only get it if you add it to your config yourself, and it writes nothing until you turn
-on its **Allow Writes** switch. Limits, fans, ignition and freeze protection aren't on its list. See
-[Changing settings](esphome/README.md#changing-settings-opt-in-writes) before you add it.
+**Changing settings is opt-in (ESPHome only).** A separate package, `writes.yaml`, can change a short
+list of settings: the SH1-SH3 and DHW set points, the SH1 outdoor reset curve, Boost Temperature, two
+pump settings and Vacation Mode. These are settings you could also change at the display. You only get
+it if you add it to your config yourself. It writes nothing until you turn on its **Allow Writes** switch.
+
+What keeps it careful:
+
+- Only the settings on its list can be changed, each inside a set range. High limits, fans, ignition and
+  freeze protection are never on the list.
+- It reads the setting again before each change and refuses if anything looks off: a bad checksum, a
+  value that doesn't fit, a different controller, or a value outside the boiler's own limits.
+- Changes that make the control save and restart are refused while the burner is on, and limited to one
+  every 10 minutes.
+- The boiler's own safety controls still run as normal.
+
+> [!IMPORTANT]
+> So far, writes have been tested on one boiler, a WHB399N. Read
+> [Changing settings](esphome/README.md#changing-settings-opt-in-writes) before you add it.
+
+These are settings, not live controls. For a set point that changes all day, or a building system, see
+[Not the MODB-I-O board](#not-the-modb-i-o-board).
 
 The boiler's display and buttons keep working as normal while the bridge is plugged in.
 
@@ -144,8 +162,9 @@ project does **not** use that board, and their registers don't match. If you hav
 | Wiring | RS-485: long runs, handles electrical noise | USB: short cable. The link has dropped a few times |
 | Updates | Lochinvar documents its registers | A controller update could move the registers |
 
-Use this project if you want detailed monitoring for free. Get the MODB-I-O board if you need to
-control the boiler, need official fault codes, or are wiring it into a building system.
+Use this project if you want detailed monitoring for free, and the odd settings change. Get the
+MODB-I-O board if you need to turn the boiler on or off, drive its set point live, need official fault
+codes, or are wiring it into a building system.
 
 ## Which boilers this works on
 
@@ -175,7 +194,7 @@ A control can be swapped for a newer one.
 | Boiler (from the rating plate) | Controller firmware | Bridge | Checked against the display | Reported by |
 |---|---|---|---|---|
 | Knight Fire Tube KHB155N (155,000 BTU/hr, natural gas), floor, Series 100, built 2023 | SIT 547_00 May 15 2018 938FT | ESPHome and Docker | Temperatures, status, counters and settings. This is the boiler the map comes from | [KB1RMA](https://github.com/KB1RMA) |
-| Knight Fire Tube WHB399N (399,000 BTU/hr), wall-hung | SIT 547_00 May 15 2018 938FT | ESPHome | Temperatures, counters and settings. The pump block and Vacation Mode were first mapped on this one | [cwm12345](https://github.com/cwm12345) |
+| Knight Fire Tube WHB399N (399,000 BTU/hr), wall-hung | SIT 547_00 May 15 2018 938FT | ESPHome | Temperatures, counters and settings. The pump block and Vacation Mode were first mapped on this one. The opt-in writes package was built and tested on this one | [cwm12345](https://github.com/cwm12345) |
 
 Both boilers have the same firmware, and every address we've checked is the same on both.
 
@@ -207,9 +226,9 @@ in between means it is short cycling.
 **Do I need the MODB-I-O board?** No. This project uses the USB port that is already on the display.
 See [Not the MODB-I-O board](#not-the-modb-i-o-board).
 
-**Can it change my set point or turn the boiler on?** Not out of the box. It is read-only on purpose.
-The optional writes package can change the set points and a few other settings, but it can't turn the
-boiler on or off. See [It only reads, unless you opt in to writes](#it-only-reads-unless-you-opt-in-to-writes).
+**Can it change my set point or turn the boiler on?** It can change the set points and a few other
+settings if you add the optional writes package. It can't turn the boiler on or off. See
+[Reading and changing settings](#reading-and-changing-settings).
 
 **Will it work on my Armor, Knight XL, KHN or WHN?** Probably, if it has the same display and port.
 We haven't tested those yet. See [Which boilers this works on](#which-boilers-this-works-on).
@@ -257,9 +276,12 @@ packages.
 3. While it runs, type what the display says (like "prepurge" or "firing 40%") and press Enter. Your
    notes get saved with a timestamp.
 
-Logs go into `captures/`, which is not part of the repo, so they stay on your computer. Afterwards,
-`tools/analysis/backtest.py` checks the register map against your log. To share what you found, open
-an issue and describe it. Please don't post whole log files.
+Afterwards, `tools/analysis/backtest.py` checks the register map against your log. To share what you
+found, open an issue and describe it.
+
+> [!NOTE]
+> Logs go into `captures/`, which is not part of the repo, so they stay on your computer. Please don't
+> post whole log files.
 
 ## For developers
 
@@ -296,7 +318,8 @@ of these on every pull request.
 `ghcr.io/kb1rma/lochinvar-native-modbus`. Which part a change releases depends on the files it
 touches. A `feat:` or `fix:` under `esphome/` or `mqtt/` releases that part. Other types, like
 `chore:` or `docs:`, don't release. Changes to `esphome/tests/` and to shared files (the map, docs,
-tools) release neither. If a change affects what a bridge does, change both bridges.
+tools) release neither. If a change affects what a bridge does, change both bridges. The one exception
+is the writes package, which is ESPHome only.
 
 Pull requests are squash-merged. Their titles must follow
 [Conventional Commits](https://www.conventionalcommits.org/), like `feat: add a sensor` or
