@@ -480,11 +480,15 @@ script:
           // A block write restarts the control, so only while the boiler is idle: no flame, status 4 (not
           // prepurge, ignition, running, post-purge or restarting).
           if (!plain) {
-            const bool known = id(flame_present).has_state() && id(status_code).has_state();
-            const int st = known ? (int) id(status_code).state : -1;
-            if (!known || id(flame_present).state || st != 4) {
+            // The link going offline publishes NaN, which has_state() doesn't catch.
+            if (!id(flame_present).has_state() || !id(status_code).has_state() || std::isnan(id(status_code).state)) {
+              ESP_LOGW("controls", "r%d: flame or status not read yet, not writing; try again once they are", r);
+              return stop();
+            }
+            const int st = (int) id(status_code).state;
+            if (id(flame_present).state || st != 4) {
               ESP_LOGW("controls", "r%d: the boiler isn't idle (flame %s, status %d), not writing; try again once it is", r,
-                       known && id(flame_present).state ? "on" : "off", st);
+                       id(flame_present).state ? "on" : "off", st);
               return stop();
             }
           }

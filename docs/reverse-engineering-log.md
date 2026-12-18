@@ -372,30 +372,31 @@ From the evening of 12/16 the boiler was called for space heat over the MODB-I-O
 and a 109-110 F water setpoint) instead of the room thermostat input. A read-only logger recorded r138-r140,
 r84, Flame Present and the temperatures on every change.
 
-- **Thermostat call (the two days before, 1-minute history):** as in session 2. Each burn ended near the
-  target + 10 F (about 120 F) and r140 went to 112; it went back to 96 at prepurge, with the outlet near
-  the target - 10 F.
-- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. r140 = 96 or 112 while
-  firing and 104 or 120 (bit 3 added) between burns. The burner cycled on the BMS setpoint whatever bit 4
-  read.
-- **What bit 4 is:** the boiler's own SH1 on/off point. Here SH1 Setpoint is 110 F, SH1 Offset 10 and SH1
-  Diff 20: the bit sets when the outlet reaches 120 F (setpoint + offset) and clears when it falls to 100 F
-  (that minus the diff), which is where the thermostat-call burns stopped and started. In 41 hours of
-  1-minute history, with the bit set the outlet never went below 100.1 F, and with it clear it went above
-  120 F only once, for under a minute as a DHW call handed back (the bit cleared, then set again 30 s
-  later). On a BMS call nothing acts on it, so it sits either way for hours: clear 10 pm to 9 am and 7:30 pm
-  to 5:20 am, when the BMS setpoint was 110-118 F and burns ended below 120 F; set all day on 12/18, with the
-  BMS setpoint at 114-122 F and the outlet staying above 100 F. While it's clear, Burner Request reads on
-  and Boiler Status shows "Demand" where it would show "Demand, held off". The outdoor temperature doesn't
-  enter into it (the first guess here). Not tested by changing SH1 Offset or Diff.
-- **DHW call (BMS still on):** r138 = 1 while it lasted. r139 went 24 -> 26 with the DHW call at 5:21 am
-  on 12/18 and stayed 26; meaning unknown.
+- **Thermostat call (12/15-16, 1-minute history):** as in session 2, each burn ended near 120 F (target
+  110 + 10) and r140 went to 112. Most restarts (96 at prepurge) came with the outlet near 100 F, but more
+  than a dozen came at 113-118 F. Not explained; those two days also had test writes and saves.
+- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. On space heat r140 = 96 or
+  112 while firing and 104 or 120 (bit 3 added) between burns. The burner cycled on the BMS setpoint
+  whatever bit 4 read.
+- **Bit 4 on the BMS call (12/17-18):** it set at 120.2-120.8 F and cleared at 99.9 F. That matches SH1
+  Setpoint + SH1 Offset and that minus SH1 Diff here (110, 10, 20). SH1 Setpoint and SH1 Reset Target were
+  both 110 F, and so was the BMS setpoint at both clears, so this can't say which one it follows; the sets
+  came with the BMS setpoint at 112-118 F, so it isn't BMS setpoint + 10. With nothing acting on it, it sat
+  either way for hours: clear 10:14 pm to 9:08 am and 7:35 pm to 5:22 am, set from 5:23 am on 12/18 with
+  the outlet at 105 F or more. While it's clear, Burner Request reads on and Boiler Status shows "Demand"
+  where it would show "Demand, held off". The outdoor temperature doesn't enter into it (the first guess
+  here). Still open: the 113-118 F restarts above, and whether changing SH1 Offset or Diff moves the points.
+- **DHW call:** r138 = 1 while it lasted. Bit 4 follows the DHW target instead: clear up to about 159 F,
+  set near the DHW target + 10 (about 160 F with 150, 178 F with 170 on 12/15), and cleared at the handback
+  to space heat, then set again within 30 s. On the 12/17 DHW burn r140 kept bit 3 (120) through prepurge,
+  ignition and running. r139 read 26 during the DHW calls; after the 12/17 one it went back to 24, after
+  the 12/18 one it stayed 26. Meaning unknown.
 - **After a save (r84 = 1):** r138 8, r139 0, r140 0, then 4 / 16 / 112 until the next prepurge put back
-  3 / 24. Each of the three saves relit the burner within about 40 s while r140 read 112, so no r140
-  value predicts that relight.
-- Bit 3 (+8) of r139 marks the BMS call; in r140 it shows only between burns. r140 is not a burner signal
-  on a BMS call, so the
-  writes package now refuses block writes unless Flame Present is off and r84 = 4.
+  3 / 24. Each of the four saves (12/17, 9:08-9:39 am) relit the burner within about 35 s while r140 read
+  112, so no r140 value predicts that relight.
+- Bit 3 (+8) of r139 marks the BMS call; in r140 it showed between space-heat burns. r140 is not a burner
+  signal on a BMS call, so the writes package now refuses block writes unless Flame Present is off and
+  r84 = 4.
 
 ## Open questions / next steps
 

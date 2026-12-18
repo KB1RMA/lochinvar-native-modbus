@@ -51,8 +51,9 @@ MUTATIONS = [
     ("const bool ok = listed && allowed && id(ctl_fw_ok) && !cooling;", "const bool ok = listed && allowed && !cooling;"),
     ("if (!id(ctl_allow_writes).state) {", "if (false) {"),
     ("if (!plain && millis() - id(ctl_last_block_ms) < 600000) {", "if (false) {"),
-    ("if (!known || id(flame_present).state || st != 4) {", "if (!known || id(flame_present).state) {"),
-    ("if (!known || id(flame_present).state || st != 4) {", "if (!known || st != 4) {"),
+    ("if (id(flame_present).state || st != 4) {", "if (id(flame_present).state) {"),
+    ("if (id(flame_present).state || st != 4) {", "if (st != 4) {"),
+    (" || std::isnan(id(status_code).state)) {", ") {"),
     ("if (r == 0 || !id(ctl_busy) || id(ctl_committed)) return;", "if (r == 0) return;"),
     ("id(ctl_snap).clear();", ""),
     ("id(ctl_write_b).clear();", ""),
@@ -235,7 +236,7 @@ int main() {
       now_ms = now;
       ctl_last_block_ms = last;
       flame_present.state = flame;
-      status_code.state = status;
+      status_code.state = status == -999 ? NAN : status;  // -999: the link dropped
       flame_present.known = status_code.known = known;
       ctl_busy = busy;
       ctl_committed = committed;
@@ -417,7 +418,8 @@ def commit_cases():
         C("block write in post-purge", 1262, 525, 1152, M, False, "isn't idle", status=10),
         C("block write while restarting", 1608, 100, 1600, pump_block(), False, "isn't idle", status=1),
         C("block write, flame on, status still 4", 1262, 525, 1152, M, False, "isn't idle", flame=1),
-        C("block write, boiler not read yet", 1262, 525, 1152, M, False, "isn't idle", known=0),
+        C("block write, boiler not read yet", 1262, 525, 1152, M, False, "not read yet", known=0),
+        C("block write, status NaN (link dropped)", 1262, 525, 1152, M, False, "not read yet", status=-999),
         C("plain write with the flame on", 1287, temp(111), 1152, M, True, "one function 06", flame=1, status=9),
         C("vacation with the flame on", 1700, 1, 1700, [0], True, "one function 06", flame=1, status=9),
         # Only once per write, and never for a write that was dropped.
