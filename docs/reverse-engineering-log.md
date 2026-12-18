@@ -373,22 +373,23 @@ and a 109-110 F water setpoint) instead of the room thermostat input. A read-onl
 r84, Flame Present and the temperatures on every change.
 
 - **Thermostat call (12/15-16, 1-minute history):** as in session 2, each burn ended near 120 F (target
-  110 + 10) and r140 went to 112. Most restarts (96 at prepurge) came with the outlet near 100 F, but more
-  than a dozen came at 113-118 F. Not explained; those two days also had test writes and saves.
+  110 + 10) and r140 went to 112. Most burn starts (96 at prepurge) came with the outlet near 100 F, but
+  about a dozen came at 113-118 F. Not explained; those two days also had test writes and saves.
 - **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. On space heat r140 = 96 or
   112 while firing and 104 or 120 (bit 3 added) between burns. The burner cycled on the BMS setpoint
   whatever bit 4 read.
 - **Bit 4 on the BMS call (12/17-18):** it set at 120.2-120.8 F and cleared at 99.9 F. That matches SH1
   Setpoint + SH1 Offset and that minus SH1 Diff here (110, 10, 20). SH1 Setpoint and SH1 Reset Target were
-  both 110 F, and so was the BMS setpoint at both clears, so this can't say which one it follows; the sets
-  came with the BMS setpoint at 112-118 F, so it isn't BMS setpoint + 10. With nothing acting on it, it sat
+  both 110 F, and so was the BMS setpoint at both clears, so this can't say which one it follows; two of
+  the three sets came with the BMS setpoint at 112 and 118 F, so it isn't BMS setpoint + 10. With nothing acting on it, it sat
   either way for hours: clear 10:14 pm to 9:08 am and 7:35 pm to 5:22 am, set from 5:23 am on 12/18 with
   the outlet at 105 F or more. While it's clear, Burner Request reads on and Boiler Status shows "Demand"
   where it would show "Demand, held off". The outdoor temperature doesn't enter into it (the first guess
-  here). Still open: the 113-118 F restarts above, and whether changing SH1 Offset or Diff moves the points.
-- **DHW call:** r138 = 1 while it lasted. Bit 4 follows the DHW target instead: clear up to about 159 F,
-  set near the DHW target + 10 (about 160 F with 150, 178 F with 170 on 12/15), and cleared at the handback
-  to space heat, then set again within 30 s. On the 12/17 DHW burn r140 kept bit 3 (120) through prepurge,
+  here). Still open: the 113-118 F burn starts above, and whether changing SH1 Offset or Diff moves the points.
+- **DHW call:** r138 = 1 while it lasted. Bit 4 doesn't follow the SH1 points: on 12/18 it stayed clear
+  up to 159 F and set at about 159 F with a DHW target of 150 F, 5 s before the handback (it may mark the
+  DHW call satisfied; not pinned down). It cleared at the handback to space heat, then set again 90 s
+  later. On the 12/17 DHW burn r140 kept bit 3 (120) through prepurge,
   ignition and running. r139 read 26 during the DHW calls; after the 12/17 one it went back to 24, after
   the 12/18 one it stayed 26. Meaning unknown.
 - **After a save (r84 = 1):** r138 8, r139 0, r140 0, then 4 / 16 / 112 until the next prepurge put back
