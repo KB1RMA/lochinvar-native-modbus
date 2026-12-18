@@ -366,7 +366,7 @@ From the Home Assistant recorder and a live ESPHome log. 24 burn cycles, 21 of t
 From 04:05 to 09:13 the boiler fired 21 times. Many burns were 1-3 minutes, with about 50 s of anti-cycle in
 between. The outlet reached within a few degrees of the SH1 setpoint just before each burn ended.
 
-## Session 6: r138-r140 on a BMS call (WHB399N, 2026-12-16 to 2026-12-17)
+## Session 6: r138-r140 on a BMS call (WHB399N, 2026-12-16 to 2026-12-18)
 
 From the evening of 12/16 the boiler was called for space heat over the MODB-I-O (BMS space heat command
 and a 109-110 F water setpoint) instead of the room thermostat input. A read-only logger recorded r138-r140,
@@ -375,17 +375,26 @@ r84, Flame Present and the temperatures on every change.
 - **Thermostat call (the two days before, 1-minute history):** as in session 2. Each burn ended near the
   target + 10 F (about 120 F) and r140 went to 112; it went back to 96 at prepurge, with the outlet near
   the target - 10 F.
-- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. r140 = 96 from prepurge to
-  the end of a burn (bit 3 clear), 104 (96 + 8) between burns overnight, and 120 (112 + 8) between burns
-  the next morning. The burner kept cycling on the BMS setpoint either way. Bit 4 stayed clear for about
-  10 hours overnight, so Burner Request read on the whole time, and Boiler Status showed "Demand" where it
-  would show "Demand, held off" on a thermostat call.
-- **Unconfirmed:** bit 4 came back as the outdoor sensor climbed past 65-70 F in the morning sun (SH1
-  Outdoor Shutdown is 70 F here). It may follow the boiler's own SH1 logic, which a BMS call overrides.
+- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. r140 = 96 or 112 while
+  firing and 104 or 120 (bit 3 added) between burns. The burner cycled on the BMS setpoint whatever bit 4
+  read.
+- **What bit 4 is:** the boiler's own SH1 on/off point. Here SH1 Setpoint is 110 F, SH1 Offset 10 and SH1
+  Diff 20: the bit sets when the outlet reaches 120 F (setpoint + offset) and clears when it falls to 100 F
+  (that minus the diff), which is where the thermostat-call burns stopped and started. In 41 hours of
+  1-minute history, with the bit set the outlet never went below 100.1 F, and with it clear it went above
+  120 F only once, for under a minute as a DHW call handed back (the bit cleared, then set again 30 s
+  later). On a BMS call nothing acts on it, so it sits either way for hours: clear 10 pm to 9 am and 7:30 pm
+  to 5:20 am, when the BMS setpoint was 110-118 F and burns ended below 120 F; set all day on 12/18, with the
+  BMS setpoint at 114-122 F and the outlet staying above 100 F. While it's clear, Burner Request reads on
+  and Boiler Status shows "Demand" where it would show "Demand, held off". The outdoor temperature doesn't
+  enter into it (the first guess here). Not tested by changing SH1 Offset or Diff.
+- **DHW call (BMS still on):** r138 = 1 while it lasted. r139 went 24 -> 26 with the DHW call at 5:21 am
+  on 12/18 and stayed 26; meaning unknown.
 - **After a save (r84 = 1):** r138 8, r139 0, r140 0, then 4 / 16 / 112 until the next prepurge put back
   3 / 24. Each of the three saves relit the burner within about 40 s while r140 read 112, so no r140
   value predicts that relight.
-- Bit 3 (+8) in r139 and r140 marks the BMS call. r140 is not a burner signal on a BMS call, so the
+- Bit 3 (+8) of r139 marks the BMS call; in r140 it shows only between burns. r140 is not a burner signal
+  on a BMS call, so the
   writes package now refuses block writes unless Flame Present is off and r84 = 4.
 
 ## Open questions / next steps
