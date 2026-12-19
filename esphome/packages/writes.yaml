@@ -44,9 +44,11 @@
 #     degrees. The SH1 curve must stay in order: Outdoor Low below Outdoor High, the setpoint at Outdoor Low
 #     at or above the one at Outdoor High, Outdoor Shutdown above Outdoor Low.
 #   - Block writes (each a save and restart of the control) are limited to one every 10 minutes, counted from
-#     boot too, so none goes out in the first 10 minutes after the ESP starts, and are refused while the
-#     burner is lit or wanted (Flame Present and Burner Request, as of boiler.yaml's last 5 s read). The plain
-#     registers have neither limit: they don't restart anything.
+#     boot too, so none goes out in the first 10 minutes after the ESP starts, and are refused unless the
+#     boiler is idle: Flame Present off and Status Code (r84) 4, as of boiler.yaml's last 5 s read, so not in
+#     prepurge, ignition, a burn, post-purge or a restart. Burner Request (r140) isn't used: under a BMS call it
+#     stays on for hours between burns. Nothing stops the restart itself from relighting the burner if there's
+#     a call (see esphome/README.md). The plain registers have neither limit: they don't restart anything.
 #   - If the first half of a main-block write isn't acknowledged, the second half isn't sent.
 #   - One write at a time: each waits for the one before to be acknowledged, refused or dropped (30 s).
 #   - Every number re-reads the boiler after a write; the state shown is what the boiler holds, never the
@@ -475,11 +477,18 @@ script:
             ESP_LOGW("controls", "r%d: one block write per 10 min, not writing", r);
             return stop();
           }
-          // A block write restarts the control, so not while the burner is lit or wanted (prepurge, ignition).
+          // A block write restarts the control, so only while the boiler is idle: no flame, status 4 (not
+          // prepurge, ignition, running, post-purge or restarting).
           if (!plain) {
-            const bool known = id(flame_present).has_state() && id(burner_request).has_state();
-            if (!known || id(flame_present).state || id(burner_request).state) {
-              ESP_LOGW("controls", "r%d: burner is on or about to light (or not read yet), not writing; try again once it's off", r);
+            // The link going offline publishes NaN, which has_state() doesn't catch.
+            if (!id(flame_present).has_state() || !id(status_code).has_state() || std::isnan(id(status_code).state)) {
+              ESP_LOGW("controls", "r%d: flame or status not read yet, not writing; try again once they are", r);
+              return stop();
+            }
+            const int st = (int) id(status_code).state;
+            if (id(flame_present).state || st != 4) {
+              ESP_LOGW("controls", "r%d: the boiler isn't idle (flame %s, status %d), not writing; try again once it is", r,
+                       id(flame_present).state ? "on" : "off", st);
               return stop();
             }
           }

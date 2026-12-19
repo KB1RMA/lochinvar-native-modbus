@@ -4,7 +4,7 @@
 The checks are C++ lambdas inside the YAML. This takes the two that decide whether a write goes out (the
 gate at the top of controls_write, and controls_commit, which checks the fresh read and builds the words
 to send), compiles them unchanged into a small program with stand-ins for the ESP (globals, the Allow
-Writes switch, Flame Present and Burner Request, millis(), logging), and runs cases a real boiler rarely
+Writes switch, Flame Present and Status Code, millis(), logging), and runs cases a real boiler rarely
 reaches: a lower TANK MAX, SH limits, an out-of-order curve, a bad CRC, a value the register can't hold,
 the block-write limit, a lit burner, a write that was dropped or already handled.
 
@@ -51,7 +51,9 @@ MUTATIONS = [
     ("const bool ok = listed && allowed && id(ctl_fw_ok) && !cooling;", "const bool ok = listed && allowed && !cooling;"),
     ("if (!id(ctl_allow_writes).state) {", "if (false) {"),
     ("if (!plain && millis() - id(ctl_last_block_ms) < 600000) {", "if (false) {"),
-    ("if (!known || id(flame_present).state || id(burner_request).state) {", "if (!known || id(flame_present).state) {"),
+    ("if (id(flame_present).state || st != 4) {", "if (id(flame_present).state) {"),
+    ("if (id(flame_present).state || st != 4) {", "if (st != 4) {"),
+    (" || std::isnan(id(status_code).state)) {", ") {"),
     ("if (r == 0 || !id(ctl_busy) || id(ctl_committed)) return;", "if (r == 0) return;"),
     ("id(ctl_snap).clear();", ""),
     ("id(ctl_write_b).clear();", ""),
@@ -140,7 +142,13 @@ struct BinarySensor {
   bool has_state() const { return known; }
 };
 static Switch ctl_allow_writes, ctl_vacation;
-static BinarySensor flame_present, burner_request;
+static BinarySensor flame_present;
+struct Sensor {
+  float state = 0;
+  bool known = false;
+  bool has_state() const { return known; }
+};
+static Sensor status_code;
 """ + "\n".join(decls) + r"""
 static void reset() {
 """ + "\n".join(resets) + r"""
@@ -215,9 +223,9 @@ int main() {
       else verify_vac(v);
       std::cout << ctl_verify_reg << ' ' << ctl_verify_tries << ' ' << ctl_vacation.state << '\n';
     } else {
-      int reg, val, base, allow, flame, burner, known, busy, committed, n;
+      int reg, val, base, allow, flame, status, known, busy, committed, n;
       uint32_t now, last;
-      in >> reg >> val >> base >> allow >> now >> last >> flame >> burner >> known >> busy >> committed >> n;
+      in >> reg >> val >> base >> allow >> now >> last >> flame >> status >> known >> busy >> committed >> n;
       std::vector<uint16_t> v(n);
       for (auto &x : v) in >> x;
       ctl_pending_reg = reg;
@@ -228,8 +236,8 @@ int main() {
       now_ms = now;
       ctl_last_block_ms = last;
       flame_present.state = flame;
-      burner_request.state = burner;
-      flame_present.known = burner_request.known = known;
+      status_code.state = status == -999 ? NAN : status;  // -999: the link dropped
+      flame_present.known = status_code.known = known;
       ctl_busy = busy;
       ctl_committed = committed;
       ctl_verify_tries = 5;  // left from an earlier write
@@ -364,9 +372,9 @@ for _r, (_lo, _hi) in RANGES.items():
         GATES.append(((_r, encode(_r, _x), 1, 1, 0, LATER), _ok, "reading it again" if _ok else "not on the whitelist"))
 
 
-def C(name, reg, val, base, block, go, frag, allow=1, now=LATER, last=0, flame=0, burner=0, known=1, busy=1, committed=0):
+def C(name, reg, val, base, block, go, frag, allow=1, now=LATER, last=0, flame=0, status=4, known=1, busy=1, committed=0):
     return dict(name=name, reg=reg, val=val, base=base, block=block, go=go, frag=frag, allow=allow, now=now,
-                last=last, flame=flame, burner=burner, known=known, busy=busy, committed=committed)
+                last=last, flame=flame, status=status, known=known, busy=busy, committed=committed)
 
 
 def commit_cases():
@@ -404,11 +412,16 @@ def commit_cases():
         C("Allow Writes turned off meanwhile", 1288, temp(77), 1152, M, False, "Allow Writes was turned off", allow=0),
         C("block write too soon", 1262, 525, 1152, M, False, "one block write per 10 min", last=LATER - 1000),
         C("plain write right after a block write", 1288, temp(77), 1152, M, True, "one function 06", last=LATER - 1000),
-        C("block write with the flame on", 1262, 525, 1152, M, False, "burner is on", flame=1),
-        C("block write with the burner wanted", 1608, 100, 1600, pump_block(), False, "burner is on", burner=1),
-        C("block write, burner not read yet", 1262, 525, 1152, M, False, "burner is on", known=0),
-        C("plain write with the flame on", 1287, temp(111), 1152, M, True, "one function 06", flame=1, burner=1),
-        C("vacation with the flame on", 1700, 1, 1700, [0], True, "one function 06", flame=1),
+        C("block write with the flame on", 1262, 525, 1152, M, False, "isn't idle", flame=1, status=9),
+        C("block write in prepurge", 1608, 100, 1600, pump_block(), False, "isn't idle", status=6),
+        C("block write in ignition", 1262, 525, 1152, M, False, "isn't idle", status=7),
+        C("block write in post-purge", 1262, 525, 1152, M, False, "isn't idle", status=10),
+        C("block write while restarting", 1608, 100, 1600, pump_block(), False, "isn't idle", status=1),
+        C("block write, flame on, status still 4", 1262, 525, 1152, M, False, "isn't idle", flame=1),
+        C("block write, boiler not read yet", 1262, 525, 1152, M, False, "not read yet", known=0),
+        C("block write, status NaN (link dropped)", 1262, 525, 1152, M, False, "not read yet", status=-999),
+        C("plain write with the flame on", 1287, temp(111), 1152, M, True, "one function 06", flame=1, status=9),
+        C("vacation with the flame on", 1700, 1, 1700, [0], True, "one function 06", flame=1, status=9),
         # Only once per write, and never for a write that was dropped.
         C("second commit for one write", 1262, 525, 1152, M, False, "", committed=1),
         C("write already dropped", 1262, 525, 1152, M, False, "", busy=0),
@@ -423,7 +436,7 @@ def run_cases(exe):
     for c in cases:
         b = c["block"]
         text += (f"commit {c['reg']} {c['val']} {c['base']} {c['allow']} {c['now']} {c['last']} {c['flame']} "
-                 f"{c['burner']} {c['known']} {c['busy']} {c['committed']} {len(b)} {' '.join(map(str, b))}\n")
+                 f"{c['status']} {c['known']} {c['busy']} {c['committed']} {len(b)} {' '.join(map(str, b))}\n")
     text += "".join(f"fw {len(w)} {' '.join(map(str, w))}\n" for _, w, _ in FIRMWARES)
     text += "".join(f"verify {w} {reg} {val} {tries} {len(v)} {' '.join(map(str, v))}\n"
                     for _, (w, reg, val, tries, v), _, _ in VERIFIES)

@@ -246,8 +246,8 @@ What to expect:
   there. So the ESP reads the whole block, checks its checksum, changes the one value, works out the new
   checksum and writes the block back. The boiler then saves and restarts its control for about 2 s, the
   same as when you save a setting at the display. The link drops for up to a minute and the readings come
-  back by themselves. Because each one is a save and a restart, block changes are refused while the burner
-  is lit or about to light (Flame Present, Burner Request), and limited to one every 10 minutes, none in
+  back by themselves. Because each one is a save and a restart, block changes are refused unless the
+  boiler is idle (Flame Present off, Status Code 4), and limited to one every 10 minutes, none in
   the first 10 minutes after the ESP starts. The log says why a change was refused; try again later.
 - If the checksum read from the boiler doesn't add up, nothing is written. A block sent with a wrong
   checksum is acknowledged and dropped by the boiler, so it changes nothing.

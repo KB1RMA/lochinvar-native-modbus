@@ -106,9 +106,9 @@ status:
   - {name: phase_timer,    address: 85,   encoding: u16, unit: s, scale: 0.1, confidence: likely, note: "counts down; prepurge 17.7 s, post-purge 11.3-11.5 s"}
   - {name: minute_timer,   address: 87,   encoding: u16, unit: min, confidence: unknown, note: "1440 at standby, down 1 every ~61 s while firing, reset at standby"}
   - {name: heat_demand,    address: 118,  encoding: u16, confidence: likely, note: "1 during a call for heat (any zone)"}
-  - {name: state_flags_a,  address: 138,  encoding: u16, confidence: likely, note: "4 during demand, 8 without"}
-  - {name: state_flags_b,  address: 139,  encoding: u16, confidence: likely, note: "16 during demand, 0 without"}
-  - {name: burner_request, address: 140,  encoding: u16, confidence: likely, note: "96 when the burner is wanted (goes 96 one second before prepurge), 112 when not, including demand present but held off (clocked / set point met)"}
+  - {name: state_flags_a,  address: 138,  encoding: u16, confidence: likely, note: "4 during demand, 8 without; 3 during a BMS call, 1 during a DHW call"}
+  - {name: state_flags_b,  address: 139,  encoding: u16, confidence: likely, note: "16 during demand, 0 without; 24 during a BMS call (26 seen during DHW calls)"}
+  - {name: burner_request, address: 140,  encoding: u16, confidence: likely, note: "Thermostat call: 96 when the burner is wanted (goes 96 one second before prepurge), 112 when not, including demand present but held off (clocked / set point met). BMS call: the burner fires on the BMS setpoint whatever bit 4 reads, and bit 3 is added between space-heat burns (104 / 120). There bit 4 set near 120 F and cleared near 100 F, matching SH1 Setpoint + Offset and that minus Diff (110, 10, 20), but not on a DHW call; not fully understood. The boiler relit at 112 after a save"}
   - {name: state_flags_d,  address: 136,  encoding: u16, confidence: unknown, note: "8 while firing, 0 at demand end (10:02:17)"}
   - {name: blower_flags,   address: [105, 128], encoding: u16, confidence: likely, note: "1 from prepurge start to post-purge end"}
   - {name: igniter,        address: 129,  encoding: u16, confidence: guess, note: "1 from the last second of prepurge; link dies just after"}
@@ -232,7 +232,7 @@ settings:
   - {name: boiler_pump_max_volts, address: 1607, encoding: centivolts, confidence: confirmed, note: "display BLR PUMP MAX V; confirmed by changing it at the display"}
   - {name: boiler_pump_standby_volts, address: 1608, encoding: centivolts, confidence: confirmed, note: "display BLR PUMP STB V, the 0-10 V signal a variable-speed boiler pump gets with no demand (90 = 0.90 V, which the status screen shows as BLR PUMP OUT 9 %); confirmed by changing it at the display"}
   - {name: pump_block_checksum, address: 1610, encoding: u16, confidence: confirmed, note: "CRC-16/MODBUS over r1600-r1609, same algorithm as 1284; reproduced exactly for each change in the block. Not published"}
-  - {name: vacation_mode, address: 1700, encoding: u16, confidence: confirmed, note: "display VACATION MODE (User menu and General): 0 = off, 1 = on. Confirmed by changing it at the display. Outside the CRC blocks; r1701 reads 65535"}
+  - {name: vacation_mode, address: 1700, encoding: u16, confidence: confirmed, note: "display VACATION MODE (User menu and General): 0 = off, 1 = on. Confirmed by changing it at the display. Outside the CRC blocks; r1701 reads 65535 with Vacation off and on (r1700-r1701 read together answers), probably unused"}
 
 info:
   - {name: firmware_string, address: 30, words: 15, encoding: ascii_swapped, confidence: confirmed, note: "SIT 547_00 May 15 2018 938FT"}
