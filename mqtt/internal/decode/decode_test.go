@@ -92,27 +92,30 @@ func TestBoilerStatus(t *testing.T) {
 	t.Parallel()
 	n, b, x := decode.Num, decode.Bool, decode.None
 	tests := []struct {
-		want                               string
-		link                               bool
-		status, anti, demand, burner, pump decode.Value
+		want                                      string
+		link                                      bool
+		status, anti, demand, burner, flags, pump decode.Value
 	}{
-		{"Link lost", false, n(9), b(false), b(true), b(true), n(100)},
-		{"Unavailable", true, x, x, x, x, x},
-		{"Restarting", true, n(1), b(false), b(false), b(false), n(0)},
-		{"Anti-cycle", true, n(4), b(true), b(true), b(true), n(100)},
-		{"Demand, held off", true, n(4), b(false), b(true), b(false), n(100)},
-		{"Demand", true, n(4), b(false), b(true), b(true), n(100)},
-		{"Pump delay", true, n(4), b(false), b(false), b(false), n(100)},
-		{"Standby", true, n(4), b(false), b(false), b(false), n(0)},
-		{"Standby", true, n(4), b(false), b(false), b(false), x},
-		{"Prepurge", true, n(6), b(false), b(true), b(true), n(100)},
-		{"Ignition", true, n(7), b(false), b(true), b(true), n(100)},
-		{"Running", true, n(9), b(false), b(true), b(true), n(100)},
-		{"Post-purge", true, n(10), b(false), b(false), b(false), n(100)},
-		{"Unknown (233)", true, n(233), b(false), b(false), b(false), n(0)},
+		{"Link lost", false, n(9), b(false), b(true), b(true), n(16), n(100)},
+		{"Unavailable", true, x, x, x, x, x, x},
+		{"Restarting", true, n(1), b(false), b(false), b(false), n(16), n(0)},
+		{"Anti-cycle", true, n(4), b(true), b(true), b(true), n(16), n(100)},
+		{"Demand, held off", true, n(4), b(false), b(true), b(false), n(16), n(100)},
+		{"Demand", true, n(4), b(false), b(true), b(true), n(16), n(100)},
+		{"Demand", true, n(4), b(false), b(true), b(false), n(24), n(100)},
+		{"Demand", true, n(4), b(false), b(true), b(false), n(26), n(100)},
+		{"Demand", true, n(4), b(false), b(true), b(false), x, n(100)},
+		{"Pump delay", true, n(4), b(false), b(false), b(false), n(16), n(100)},
+		{"Standby", true, n(4), b(false), b(false), b(false), n(16), n(0)},
+		{"Standby", true, n(4), b(false), b(false), b(false), n(16), x},
+		{"Prepurge", true, n(6), b(false), b(true), b(true), n(16), n(100)},
+		{"Ignition", true, n(7), b(false), b(true), b(true), n(16), n(100)},
+		{"Running", true, n(9), b(false), b(true), b(true), n(16), n(100)},
+		{"Post-purge", true, n(10), b(false), b(false), b(false), n(16), n(100)},
+		{"Unknown (233)", true, n(233), b(false), b(false), b(false), n(16), n(0)},
 	}
 	for _, tt := range tests {
-		got := decode.BoilerStatus(tt.link, tt.status, tt.anti, tt.demand, tt.burner, tt.pump)
+		got := decode.BoilerStatus(tt.link, tt.status, tt.anti, tt.demand, tt.burner, tt.flags, tt.pump)
 		if got != tt.want {
 			t.Errorf("BoilerStatus(%v, %v, ...) = %q, want %q", tt.link, tt.status, got, tt.want)
 		}

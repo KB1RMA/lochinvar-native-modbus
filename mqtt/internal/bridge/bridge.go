@@ -346,7 +346,7 @@ func (b *Bridge) pollFast(now time.Time) (bool, error) {
 		}
 	}
 	b.set(entities.BoilerStatus, decode.Text(decode.BoilerStatus(true, b.status, v[entities.AntiCycle],
-		v[entities.HeatDemand], v[entities.BurnerRequest], v[entities.BoilerPumpOutput])))
+		v[entities.HeatDemand], v[entities.BurnerRequest], v[entities.RawR139], v[entities.BoilerPumpOutput])))
 	return true, nil
 }
 

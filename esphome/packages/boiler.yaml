@@ -1119,11 +1119,14 @@ text_sensor:
       if (id(boiler).get_module_offline()) return {"Link lost"};
       float s = id(status_code).state;
       if (isnan(s)) return {"Unavailable"};
+      const float f139 = id(raw_r139).state;  // for the held-off check below
       switch ((int) s) {
         case 1: return {"Restarting"};  // a few seconds after a setting is saved at the display
         case 4:
           if (id(anti_cycle).state) return {"Anti-cycle"};
-          if (id(heat_demand).state && !id(burner_request).state) return {"Demand, held off"};
+          // Held off only on a thermostat call: on a BMS or DHW call bit 4 of r140 isn't a burner signal, and r139
+          // has bit 3 (+8) set. If r139 isn't read yet, don't claim it.
+          if (id(heat_demand).state && !id(burner_request).state && !isnan(f139) && !((int) f139 & 8)) return {"Demand, held off"};
           if (id(heat_demand).state) return {"Demand"};
           if (id(boiler_pump_output).state > 0) return {"Pump delay"};
           return {"Standby"};
@@ -1166,7 +1169,7 @@ binary_sensor:
   # r140 = 96 when the burner is wanted, 112 when held off (no demand, set point met, clocked).
   # The difference is bit 4, set = held off, so the bit is inverted. On a BMS (MODB-I-O) call the burner
   # fires on the BMS setpoint whatever bit 4 reads, so this can stay on or off for hours (see session 6 of
-  # docs/reverse-engineering-log.md); Boiler Status then shows "Demand" where it would show "Demand, held off".
+  # docs/reverse-engineering-log.md). Boiler Status only says "Demand, held off" when r139 bit 3 (BMS or DHW call) is clear.
   - platform: modbus_controller
     modbus_controller_id: boiler
     id: burner_request
