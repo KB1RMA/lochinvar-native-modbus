@@ -105,10 +105,8 @@ root README) release neither.
 - r85 phase timer, 0.1 s, counts down (prepurge 17.7 s, post-purge 11.5 s).
 - r118 = 1 heat demand (any zone; DHW is piped as a zone, so the boiler can't tell which one).
 - r140 = 96 burner wanted, 112 held off (no demand, set point met, clocked). Changes 1 s before prepurge.
-  On a BMS (MODB-I-O) call the burner fires on the BMS setpoint whatever bit 4 reads (bit 3 is added
-  between burns, r139 24, r138 3). Bit 4 then flipped near 120 / 100 F, matching SH1 Setpoint + Offset and
-  that minus Diff, but not fully understood, and after a save the boiler relit with r140 = 112, so r140 is
-  not a burner signal there. See session 6 of docs/reverse-engineering-log.md.
+  On a BMS (MODB-I-O) call the burner fires on the BMS setpoint whatever bit 4 reads, and the boiler can relight
+  after a save with r140 = 112, so r140 is not a burner signal there (session 6 of docs/reverse-engineering-log.md).
 - r132 boiler pump output command, 0.01 % (100 % from demand until ~60 s post-pump); r81 is the measured output. Display "Rate Out" volts = r80 / 1000.
 - r137 = 1 anti-cycle after flame-out; r129 igniter (guess), r115 gas valve (guess), r105/r128 blower.
 - Firing rate (r80) is 10-100 % linear in fan speed (1700-8200 rpm); ramp delay limits (1278-1283) are % of
