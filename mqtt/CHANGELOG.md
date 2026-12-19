@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/KB1RMA/lochinvar-native-modbus/compare/mqtt-v0.1.5...mqtt-v0.1.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* only say Demand, held off on a thermostat call ([#56](https://github.com/KB1RMA/lochinvar-native-modbus/issues/56)) ([a6e63fe](https://github.com/KB1RMA/lochinvar-native-modbus/commit/a6e63fe2fe4bb9d8c93431482496c38fafc18101))
+
 ## [0.1.5](https://github.com/KB1RMA/lochinvar-native-modbus/compare/mqtt-v0.1.4...mqtt-v0.1.5) (2026-12-17)
 
 
