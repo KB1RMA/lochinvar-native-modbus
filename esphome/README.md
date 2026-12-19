@@ -246,8 +246,8 @@ What to expect:
   there. So the ESP reads the whole block, checks its checksum, changes the one value, works out the new
   checksum and writes the block back. The boiler then saves and restarts its control for about 2 s, the
   same as when you save a setting at the display. The link drops for up to a minute and the readings come
-  back by themselves. Because each one is a save and a restart, block changes are refused while the burner
-  is lit or about to light (Flame Present, Burner Request), and limited to one every 10 minutes, none in
+  back by themselves. Because each one is a save and a restart, block changes are refused unless the
+  boiler is idle (Flame Present off, Status Code 4), and limited to one every 10 minutes, none in
   the first 10 minutes after the ESP starts. The log says why a change was refused; try again later.
 - If the checksum read from the boiler doesn't add up, nothing is written. A block sent with a wrong
   checksum is acknowledged and dropped by the boiler, so it changes nothing.
@@ -256,7 +256,8 @@ What to expect:
   shows up within 5 minutes.
 - The number in Home Assistant is what the boiler reports after the write, not what you typed, and the
   ESP log says whether the write took. If the read right after a block write fails (the restart), it's
-  tried again every 30 s.
+  tried again every 30 s. If it reads the old value, the log says "reading again" and checks once more
+  before it says the write didn't take (a late reply from an earlier read can carry the old value).
 - Nothing is written when the ESP starts up.
 
 > [!IMPORTANT]

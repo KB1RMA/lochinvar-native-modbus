@@ -366,6 +366,39 @@ From the Home Assistant recorder and a live ESPHome log. 24 burn cycles, 21 of t
 From 04:05 to 09:13 the boiler fired 21 times. Many burns were 1-3 minutes, with about 50 s of anti-cycle in
 between. The outlet reached within a few degrees of the SH1 setpoint just before each burn ended.
 
+## Session 6: r138-r140 on a BMS call (WHB399N, 2026-12-16 to 2026-12-18)
+
+From the evening of 12/16 the boiler was called for space heat over the MODB-I-O (BMS space heat command
+and a 109-110 F water setpoint) instead of the room thermostat input. A read-only logger recorded r138-r140,
+r84, Flame Present and the temperatures on every change.
+
+- **Thermostat call (12/15-16, 1-minute history):** as in session 2, each burn ended near 120 F (target
+  110 + 10) and r140 went to 112. Most burn starts (96 at prepurge) came with the outlet near 100 F, but
+  about a dozen came at 113-118 F. Not explained; those two days also had test writes and saves.
+- **BMS call:** r138 = 3 and r139 = 24 (16 + 8) for as long as the call lasted. On space heat r140 = 96 or
+  112 while firing and 104 or 120 (bit 3 added) between burns. The burner cycled on the BMS setpoint
+  whatever bit 4 read.
+- **Bit 4 on the BMS call (12/17-18):** it set at 120.2-120.8 F and cleared at 99.9 F. That matches SH1
+  Setpoint + SH1 Offset and that minus SH1 Diff here (110, 10, 20). SH1 Setpoint and SH1 Reset Target were
+  both 110 F, and so was the BMS setpoint at both clears, so this can't say which one it follows; two of
+  the three sets came with the BMS setpoint at 112 and 118 F, so it isn't BMS setpoint + 10. With nothing acting on it, it sat
+  either way for hours: clear 10:14 pm to 9:08 am and 7:35 pm to 5:22 am, set from 5:23 am on 12/18 with
+  the outlet at 105 F or more. While it's clear, Burner Request reads on and Boiler Status shows "Demand"
+  where it would show "Demand, held off". The outdoor temperature doesn't enter into it (the first guess
+  here). Still open: the 113-118 F burn starts above, and whether changing SH1 Offset or Diff moves the points.
+- **DHW call:** r138 = 1 while it lasted. Bit 4 doesn't follow the SH1 points: on 12/18 it stayed clear
+  up to 159 F and set at about 159 F with a DHW target of 150 F, 5 s before the handback (it may mark the
+  DHW call satisfied; not pinned down). It cleared at the handback to space heat, then set again 90 s
+  later. On the 12/17 DHW burn r140 kept bit 3 (120) through prepurge,
+  ignition and running. r139 read 26 during the DHW calls; after the 12/17 one it went back to 24, after
+  the 12/18 one it stayed 26. Meaning unknown.
+- **After a save (r84 = 1):** r138 8, r139 0, r140 0, then 4 / 16 / 112 until the next prepurge put back
+  3 / 24. Each of the four saves (12/17, 9:08-9:39 am) relit the burner within about 35 s while r140 read
+  112, so no r140 value predicts that relight.
+- Bit 3 (+8) of r139 marks the BMS call; in r140 it showed between space-heat burns. r140 is not a burner
+  signal on a BMS call, so the writes package now refuses block writes unless Flame Present is off and
+  r84 = 4.
+
 ## Open questions / next steps
 
 1. Whether other SMART SYSTEM 938 boilers (KHN, WHN, Knight XL, Armor) use the same addresses. A WHB399N does (PR 40).
