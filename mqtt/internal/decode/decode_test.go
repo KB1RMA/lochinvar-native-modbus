@@ -92,8 +92,8 @@ func TestBoilerStatus(t *testing.T) {
 	t.Parallel()
 	n, b, x := decode.Num, decode.Bool, decode.None
 	tests := []struct {
-		want                               string
-		link                               bool
+		want                                      string
+		link                                      bool
 		status, anti, demand, burner, flags, pump decode.Value
 	}{
 		{"Link lost", false, n(9), b(false), b(true), b(true), n(16), n(100)},

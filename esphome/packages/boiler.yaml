@@ -1119,13 +1119,13 @@ text_sensor:
       if (id(boiler).get_module_offline()) return {"Link lost"};
       float s = id(status_code).state;
       if (isnan(s)) return {"Unavailable"};
+      const float f139 = id(raw_r139).state;  // for the held-off check below
       switch ((int) s) {
         case 1: return {"Restarting"};  // a few seconds after a setting is saved at the display
         case 4:
           if (id(anti_cycle).state) return {"Anti-cycle"};
           // Held off only on a thermostat call: on a BMS or DHW call bit 4 of r140 isn't a burner signal, and r139
           // has bit 3 (+8) set. If r139 isn't read yet, don't claim it.
-          const float f139 = id(raw_r139).state;
           if (id(heat_demand).state && !id(burner_request).state && !isnan(f139) && !((int) f139 & 8)) return {"Demand, held off"};
           if (id(heat_demand).state) return {"Demand"};
           if (id(boiler_pump_output).state > 0) return {"Pump delay"};
