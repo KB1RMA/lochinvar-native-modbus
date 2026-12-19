@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.2.0...esphome-v0.2.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **esphome:** allow block writes only while the boiler is idle ([#53](https://github.com/KB1RMA/lochinvar-native-modbus/issues/53)) ([568e100](https://github.com/KB1RMA/lochinvar-native-modbus/commit/568e1003530a79ddc5455bb859def7eb88ad28a4))
+* **esphome:** read a write's register again before logging it as not taken ([#52](https://github.com/KB1RMA/lochinvar-native-modbus/issues/52)) ([45633fe](https://github.com/KB1RMA/lochinvar-native-modbus/commit/45633fe69f5d246b6e295fdc0e71fa7560c6847e)), refs [#49](https://github.com/KB1RMA/lochinvar-native-modbus/issues/49)
+* only say Demand, held off on a thermostat call ([#56](https://github.com/KB1RMA/lochinvar-native-modbus/issues/56)) ([a6e63fe](https://github.com/KB1RMA/lochinvar-native-modbus/commit/a6e63fe2fe4bb9d8c93431482496c38fafc18101))
+
 ## [0.2.0](https://github.com/KB1RMA/lochinvar-native-modbus/compare/esphome-v0.1.5...esphome-v0.2.0) (2026-12-17)
 
 
