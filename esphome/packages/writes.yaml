@@ -50,16 +50,18 @@
 #   - If the first half of a main-block write isn't acknowledged, the second half isn't sent.
 #   - One write at a time: each waits for the one before to be acknowledged, refused or dropped (30 s).
 #   - Every number re-reads the boiler after a write; the state shown is what the boiler holds, never the
-#     value asked for. The log says whether the write took; if that read fails it's retried every 30 s.
+#     value asked for. The log says whether the write took; if that read fails, or doesn't match yet, it's
+#     read again by the 30 s catch-up, and only a second mismatch is logged as not taken.
 #   - Nothing writes at boot.
 #
 # ESPHome: reads and writes go through the modbus_client actions (2026.9+). They don't wait for their replies;
 # what follows a read or write runs from its on_response, on_error, on_no_response or on_not_sent. The hub
 # matches a reply by address, function and length. The lengths here (15, 67, 71, 11) differ from boiler.yaml's.
 # The one-register reads of r1700 have the same length as boiler.yaml's. Both read r1700, so a late reply that
-# lands on the other read still carries r1700, but it can be from before a write: the check after a Vacation
-# Mode write could then log that the write didn't take, and the switch shows the old state until the next
-# refresh (5 min). Reading r1700-r1701 instead would avoid this but is a read the boiler hasn't been sent yet.
+# lands on the other read still carries r1700, but it can be from before a write. So a check after a write that
+# doesn't match is read again (the 30 s catch-up) before it's logged as not taken. The block checks do the same,
+# though their lengths are unique: it costs nothing if the control answers with old values just after its restart. (A two-register r1700-r1701 read
+# wouldn't help: boiler.yaml's r1291-r1292 read has that length, 4 bytes.)
 # Every handler checks values.size() as well.
 
 globals:
@@ -106,11 +108,16 @@ globals:
     initial_value: "false"
   # millis() when the last block write went out, for the 10 minute limit. 0 at boot counts as one, so no
   # block write goes out in the first 10 minutes after a start and a boot loop can't repeat saves.
-  # The write that just went out, checked against the next read of its register (0 = nothing to check).
+  # The write that just went out, checked against the reads of its register until it matches or misses
+  # twice (0 = nothing to check).
   - id: ctl_verify_reg
     type: int
     initial_value: "0"
   - id: ctl_verify_val
+    type: int
+    initial_value: "0"
+  # Reads of it that didn't match yet. The first mismatch is read again before it counts.
+  - id: ctl_verify_tries
     type: int
     initial_value: "0"
   - id: ctl_last_block_ms
@@ -179,9 +186,16 @@ script:
                 const int vr = id(ctl_verify_reg);
                 if (vr >= 1152 && vr < 1152 + (int) all.size()) {
                   const int now = all[vr - 1152];
-                  if (now == id(ctl_verify_val)) ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
-                  else ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
-                  id(ctl_verify_reg) = 0;
+                  if (now == id(ctl_verify_val)) {
+                    ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
+                    id(ctl_verify_reg) = 0;
+                  } else if (id(ctl_verify_tries)++ == 0) {
+                    // Could be a late reply from before the write (see "Reply length"); the 30 s catch-up reads again.
+                    ESP_LOGI("controls", "r%d reads %d, not %d yet: reading again", vr, now, id(ctl_verify_val));
+                  } else {
+                    ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
+                    id(ctl_verify_reg) = 0;
+                  }
                 }
                 id(controls_publish).execute();
       - modbus_client.read_holding_registers:
@@ -196,9 +210,16 @@ script:
                 const int vr = id(ctl_verify_reg);
                 if (vr >= 1600 && vr < 1611) {
                   const int now = values[vr - 1600];
-                  if (now == id(ctl_verify_val)) ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
-                  else ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
-                  id(ctl_verify_reg) = 0;
+                  if (now == id(ctl_verify_val)) {
+                    ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
+                    id(ctl_verify_reg) = 0;
+                  } else if (id(ctl_verify_tries)++ == 0) {
+                    // Could be a late reply from before the write (see "Reply length"); the 30 s catch-up reads again.
+                    ESP_LOGI("controls", "r%d reads %d, not %d yet: reading again", vr, now, id(ctl_verify_val));
+                  } else {
+                    ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
+                    id(ctl_verify_reg) = 0;
+                  }
                 }
                 id(controls_publish).execute();
       - modbus_client.read_holding_registers:
@@ -212,9 +233,16 @@ script:
                 const int vr = id(ctl_verify_reg);
                 if (vr == 1700) {
                   const int now = values[0];
-                  if (now == id(ctl_verify_val)) ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
-                  else ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
-                  id(ctl_verify_reg) = 0;
+                  if (now == id(ctl_verify_val)) {
+                    ESP_LOGI("controls", "r%d now reads %d: the write took", vr, now);
+                    id(ctl_verify_reg) = 0;
+                  } else if (id(ctl_verify_tries)++ == 0) {
+                    // Could be a late reply from before the write (see "Reply length"); the 30 s catch-up reads again.
+                    ESP_LOGI("controls", "r%d reads %d, not %d yet: reading again", vr, now, id(ctl_verify_val));
+                  } else {
+                    ESP_LOGW("controls", "r%d reads %d, not %d: the boiler didn't take the write", vr, now, id(ctl_verify_val));
+                    id(ctl_verify_reg) = 0;
+                  }
                 }
                 id(ctl_vacation).publish_state(values[0] != 0);
 
@@ -551,6 +579,7 @@ script:
           }
           id(ctl_verify_reg) = r;
           id(ctl_verify_val) = val;
+          id(ctl_verify_tries) = 0;
           id(ctl_go) = true;
 
       # Plain registers: one function 06 write.
@@ -678,8 +707,8 @@ script:
                       id(ctl_busy) = false;
 
 # Every 5 min, like boiler.yaml's settings reads, so a change made at the display shows up here too. Every
-# 30 s until the first good read after boot (firmware string and both blocks), and after a write until the
-# read that checks it comes back (a block write's restart can make the first one fail).
+# 30 s until the first good read after boot (firmware string and both blocks), and after a write until it
+# matches or misses twice (a block write's restart can make the first read fail).
 interval:
   - interval: 5min
     then:

@@ -8,7 +8,8 @@ Writes switch, Flame Present and Burner Request, millis(), logging), and runs ca
 reaches: a lower TANK MAX, SH limits, an out-of-order curve, a bad CRC, a value the register can't hold,
 the block-write limit, a lit burner, a write that was dropped or already handled.
 
-It also runs the firmware check from controls_refresh on firmware strings (FIRMWARES), and runs
+It also runs the firmware check from controls_refresh on firmware strings (FIRMWARES), the checks after a
+write from its reply handlers (VERIFIES: a first mismatch is read again, a second counts), and runs
 tools/check_esphome.py's write gate check on broken copies of the package (CHECKER_CASES) to show it
 catches a write outside controls_commit's ctl_go checks.
 
@@ -55,6 +56,8 @@ MUTATIONS = [
     ("id(ctl_snap).clear();", ""),
     ("id(ctl_write_b).clear();", ""),
     ("id(ctl_verify_reg) = r;", "id(ctl_verify_reg) = 0;"),
+    ("id(ctl_verify_tries) = 0;", ""),
+    ("} else if (id(ctl_verify_tries)++ == 0) {", "} else if (false) {"),
     ("{1181, 0x8000 | (9468 + 120 * 25), 0x8000 | (9468 + 180 * 25)}", "{1181, 0x8000 | (9468 + 120 * 25), 0x8000 | (9468 + 240 * 25)}"),
     ("{1608, 0, 300}", "{1608, 0, 301}"),
     ('(" " + fw + " ").find(" 938FT ")', 'fw.find("938")'),
@@ -126,7 +129,12 @@ static void log_line(const char *fmt, ...) {
 #define id(x) x
 static uint32_t now_ms = 0;
 static uint32_t millis() { return now_ms; }
-struct Switch { bool state = false; };
+struct Switch {
+  bool state = false;
+  void publish_state(bool s) { state = s; }
+};
+struct Script { void execute() {} };
+static Script controls_publish;
 struct BinarySensor {
   bool state = false, known = false;
   bool has_state() const { return known; }
@@ -146,6 +154,16 @@ static void commit() {
 static void fwcheck(const std::vector<uint16_t> &values) {
 """ + find_lambda(cfg["script"], "id(ctl_fw_checked) = true") + r"""
 }
+// The reply handlers that check a write: r1152-r1289 (second half), r1600-r1610, r1700.
+static void verify_main(const std::vector<uint16_t> &values) {
+""" + find_lambda(cfg["script"], "id(ctl_main) = all;") + r"""
+}
+static void verify_pump(const std::vector<uint16_t> &values) {
+""" + find_lambda(cfg["script"], "id(ctl_pump).assign(values.begin()") + r"""
+}
+static void verify_vac(const std::vector<uint16_t> &values) {
+""" + find_lambda(cfg["script"], "id(ctl_vacation).publish_state") + r"""
+}
 static void dump(const std::vector<uint16_t> &v) {
   std::cout << v.size();
   for (auto x : v) std::cout << ' ' << x;
@@ -155,6 +173,7 @@ static void dump(const std::vector<uint16_t> &v) {
 //   gate REG RAW ALLOW FW_OK LAST_MS NOW_MS
 //   commit REG VAL BASE ALLOW NOW_MS LAST_MS FLAME BURNER KNOWN BUSY COMMITTED N W0 W1 ...
 //   fw N W0 W1 ...  (r30-r44 as read)
+//   verify main|pump|vac REG VAL TRIES N W0 W1 ...  (the read's reply; main = r1219-r1289 after a good first half)
 int main() {
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -183,6 +202,18 @@ int main() {
       for (auto &x : v) in >> x;
       fwcheck(v);
       std::cout << ctl_fw_checked << ' ' << ctl_fw_ok << '\n';
+    } else if (op == "verify") {
+      std::string which;
+      int n;
+      in >> which >> ctl_verify_reg >> ctl_verify_val >> ctl_verify_tries >> n;
+      std::vector<uint16_t> v(n);
+      for (auto &x : v) in >> x;
+      ctl_part = std::vector<uint16_t>(67, 0);
+      ctl_vacation.state = false;
+      if (which == "main") verify_main(v);
+      else if (which == "pump") verify_pump(v);
+      else verify_vac(v);
+      std::cout << ctl_verify_reg << ' ' << ctl_verify_tries << ' ' << ctl_vacation.state << '\n';
     } else {
       int reg, val, base, allow, flame, burner, known, busy, committed, n;
       uint32_t now, last;
@@ -201,8 +232,10 @@ int main() {
       flame_present.known = burner_request.known = known;
       ctl_busy = busy;
       ctl_committed = committed;
+      ctl_verify_tries = 5;  // left from an earlier write
       commit();
-      std::cout << ctl_go << ' ' << ctl_busy << ' ' << ctl_committed << ' ' << ctl_verify_reg << ' ' << ctl_verify_val << '\n';
+      std::cout << ctl_go << ' ' << ctl_busy << ' ' << ctl_committed << ' ' << ctl_verify_reg << ' ' << ctl_verify_val << ' '
+                << ctl_verify_tries << '\n';
       dump(ctl_write_a);
       dump(ctl_write_b);
     }
@@ -392,6 +425,8 @@ def run_cases(exe):
         text += (f"commit {c['reg']} {c['val']} {c['base']} {c['allow']} {c['now']} {c['last']} {c['flame']} "
                  f"{c['burner']} {c['known']} {c['busy']} {c['committed']} {len(b)} {' '.join(map(str, b))}\n")
     text += "".join(f"fw {len(w)} {' '.join(map(str, w))}\n" for _, w, _ in FIRMWARES)
+    text += "".join(f"verify {w} {reg} {val} {tries} {len(v)} {' '.join(map(str, v))}\n"
+                    for _, (w, reg, val, tries, v), _, _ in VERIFIES)
     out = subprocess.run([str(exe)], input=text, capture_output=True, text=True, check=True).stdout.splitlines()
     errors = []
     for i, (args, want, frag) in enumerate(GATES):
@@ -402,9 +437,11 @@ def run_cases(exe):
             errors.append(f"gate {args}: pending r{pend}={val} busy={busy}, log '{log}' (want {'write' if want else 'refuse'}, '{frag}')")
     o = 2 * len(GATES)
     for i, c in enumerate(cases):
-        go, busy, committed, vreg, vval = map(int, out[o + 4 * i].split())
+        go, busy, committed, vreg, vval, tries = map(int, out[o + 4 * i].split())
         if (vreg, vval) != ((c["reg"], c["val"]) if go else (0, 0)):
             errors.append(f"{c['name']}: will check r{vreg}={vval} after the write")
+        if tries != (0 if go else 5):
+            errors.append(f"{c['name']}: mismatch count {tries} after commit")
         a = [int(x) for x in out[o + 4 * i + 1].split()][1:]
         b = [int(x) for x in out[o + 4 * i + 2].split()][1:]
         log = out[o + 4 * i + 3]
@@ -443,7 +480,36 @@ def run_cases(exe):
         checked, ok = map(int, out[o + 2 * i].split())
         if not checked or bool(ok) != want:
             errors.append(f"firmware {name}: checked={checked} ok={ok}, log '{out[o + 2 * i + 1]}' (want ok={int(want)})")
+    o += 2 * len(FIRMWARES)
+    for i, (name, _, want, frag) in enumerate(VERIFIES):
+        got = tuple(map(int, out[o + 2 * i].split()))
+        log = out[o + 2 * i + 1]
+        if got != want or (frag and frag not in log) or (not frag and log):
+            errors.append(f"verify {name}: reg/mismatches/switch {got}, log '{log}' (want {want}, '{frag}')")
     return errors
+
+
+# The checks after a write, from the reply handlers. (name, (handler, reg checked, value written, mismatches
+# so far, reply), (reg still checked after, mismatches after, Vacation switch after), log)
+# A first mismatch may be a late reply from before the write, so it's read again; only a second one counts.
+_MAIN2 = [0] * 71  # r1219-r1289; r1262 is index 43
+_MAIN2[1262 - 1219] = 525
+_PUMP = [0] * 11
+_PUMP[8] = 90
+VERIFIES = [
+    ("vacation took", ("vac", 1700, 1, 0, [1]), (0, 0, 1), "the write took"),
+    ("vacation first mismatch", ("vac", 1700, 1, 0, [0]), (1700, 1, 0), "reading again"),
+    ("vacation second mismatch", ("vac", 1700, 1, 1, [0]), (0, 2, 0), "didn't take"),
+    ("vacation took on the second read", ("vac", 1700, 1, 1, [1]), (0, 1, 1), "the write took"),
+    ("vacation read, other write pending", ("vac", 1288, 5, 0, [1]), (1288, 0, 1), ""),
+    ("vacation read, wrong length", ("vac", 1700, 1, 0, [1, 0]), (1700, 0, 0), ""),
+    ("main block took", ("main", 1262, 525, 0, _MAIN2), (0, 0, 0), "the write took"),
+    ("main block first mismatch", ("main", 1262, 500, 0, _MAIN2), (1262, 1, 0), "reading again"),
+    ("main block second mismatch", ("main", 1262, 500, 1, _MAIN2), (0, 2, 0), "didn't take"),
+    ("pump block took", ("pump", 1608, 90, 0, _PUMP), (0, 0, 0), "the write took"),
+    ("pump block first mismatch", ("pump", 1608, 100, 0, _PUMP), (1608, 1, 0), "reading again"),
+    ("pump block second mismatch", ("pump", 1608, 100, 1, _PUMP), (0, 2, 0), "didn't take"),
+]
 
 
 # --- check_esphome.py's write gate check, on broken copies of the package
@@ -561,6 +627,7 @@ def main():
         for e in errors:
             print("FAIL:", e)
         print(f"{len(GATES)} gate cases, {len(commit_cases())} commit cases, {len(FIRMWARES)} firmware cases, "
+              f"{len(VERIFIES)} write checks, "
               f"{len(CHECKER_CASES)} checker cases, {len(errors)} failures")
         if errors or "--quick" in sys.argv:
             return 1 if errors else 0

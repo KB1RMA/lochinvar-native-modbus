@@ -256,7 +256,8 @@ What to expect:
   shows up within 5 minutes.
 - The number in Home Assistant is what the boiler reports after the write, not what you typed, and the
   ESP log says whether the write took. If the read right after a block write fails (the restart), it's
-  tried again every 30 s.
+  tried again every 30 s. If it reads the old value, the log says "reading again" and checks once more
+  before it says the write didn't take (a late reply from an earlier read can carry the old value).
 - Nothing is written when the ESP starts up.
 
 > [!IMPORTANT]
