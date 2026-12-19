@@ -43,6 +43,7 @@ const (
 	StatusCode       = "status_code"
 	HeatDemand       = "heat_demand"
 	BurnerRequest    = "burner_request"
+	RawR139          = "raw_r139"
 	AntiCycle        = "anti_cycle"
 	DeltaT           = "delta_t"
 	FlamePresent     = "flame_present"
@@ -235,7 +236,7 @@ var All = []Entity{
 		Decode: decode.U16, Precision: prec(0), EntityCategory: diagnostic,
 	},
 	raw("raw_r138", "Raw State r138", 138),
-	raw("raw_r139", "Raw State r139", 139),
+	raw(RawR139, "Raw State r139", 139),
 	raw("raw_r140", "Raw State r140", 140),
 	{
 		Key: HeatDemand, Name: "Heat Demand", Component: BinarySensor, Group: Fast, Address: 118, Words: 1,

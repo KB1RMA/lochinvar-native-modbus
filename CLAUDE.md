@@ -106,7 +106,8 @@ root README) release neither.
 - r118 = 1 heat demand (any zone; DHW is piped as a zone, so the boiler can't tell which one).
 - r140 = 96 burner wanted, 112 held off (no demand, set point met, clocked). Changes 1 s before prepurge.
   On a BMS (MODB-I-O) call the burner fires on the BMS setpoint whatever bit 4 reads, and the boiler can relight
-  after a save with r140 = 112, so r140 is not a burner signal there (session 6 of docs/reverse-engineering-log.md).
+  after a save with r140 = 112, so r140 is not a burner signal there (session 6 of docs/reverse-engineering-log.md). Boiler Status
+  therefore says "Demand, held off" only when r139 bit 3 (+8, set on BMS and DHW calls) is clear.
 - r132 boiler pump output command, 0.01 % (100 % from demand until ~60 s post-pump); r81 is the measured output. Display "Rate Out" volts = r80 / 1000.
 - r137 = 1 anti-cycle after flame-out; r129 igniter (guess), r115 gas valve (guess), r105/r128 blower.
 - Firing rate (r80) is 10-100 % linear in fan speed (1700-8200 rpm); ramp delay limits (1278-1283) are % of

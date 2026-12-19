@@ -177,9 +177,16 @@ func Status(v Value) (int, bool) {
 	return int(f), ok
 }
 
+// ThermostatCall reports whether r139 is read and has bit 3 (+8) clear. That bit is set on a BMS or DHW call,
+// where bit 4 of r140 (Burner Request) is not a burner signal.
+func ThermostatCall(flagsB Value) bool {
+	f, ok := flagsB.Float()
+	return ok && int(f)&0x08 == 0
+}
+
 // BoilerStatus is the Boiler Status text. r84 = 4 covers several display states; they are split the
-// way tools/analysis/backtest.py does.
-func BoilerStatus(linkOK bool, status, antiCycle, heatDemand, burnerRequest, pumpOutput Value) string {
+// way tools/analysis/backtest.py does. "Demand, held off" needs a thermostat call (see ThermostatCall).
+func BoilerStatus(linkOK bool, status, antiCycle, heatDemand, burnerRequest, flagsB, pumpOutput Value) string {
 	if !linkOK {
 		return "Link lost"
 	}
@@ -195,7 +202,7 @@ func BoilerStatus(linkOK bool, status, antiCycle, heatDemand, burnerRequest, pum
 		switch {
 		case antiCycle.On():
 			return "Anti-cycle"
-		case heatDemand.On() && !burnerRequest.On():
+		case heatDemand.On() && !burnerRequest.On() && ThermostatCall(flagsB):
 			return "Demand, held off"
 		case heatDemand.On():
 			return "Demand"
