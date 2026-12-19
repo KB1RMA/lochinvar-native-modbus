@@ -114,7 +114,7 @@ What keeps it careful:
   freeze protection are never on the list.
 - It reads the setting again before each change and refuses if anything looks off: a bad checksum, a
   value that doesn't fit, a different controller, or a value outside the boiler's own limits.
-- Changes that make the control save and restart are refused while the burner is on, and limited to one
+- Changes that make the control save and restart are refused unless the boiler is idle (no flame, status 4), and limited to one
   every 10 minutes. If a zone is calling, each one makes the burner light once and run to its off point.
 - The boiler's own safety controls still run as normal.
 
