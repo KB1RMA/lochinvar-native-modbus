@@ -9,6 +9,7 @@
 #   confirmed - matched a value read off the boiler display
 #   likely    - behaves as described, partial or approximate display match
 #   guess     - inferred from behaviour only
+#   named     - meaning known, not yet matched against a boiler; encoding from the value type, unchecked
 #   unknown   - changes or holds a value, meaning not identified
 #
 # mirrors: registers that hold the same value (equal in >=95 percent of log samples; the rest is
@@ -81,59 +82,95 @@ live:
   - {name: inlet_temp,     address: 73,   encoding: temp_f, confidence: likely, accuracy_f: 3, mirrors: [155], note: "outlet - inlet matched display delta T allowing for lag; HA return pipe probe tracks it (sd about 1 F, reads 7 F low)"}
   - {name: exhaust_temp,   address: 63,   encoding: temp_f, confidence: likely, accuracy_f: 3, note: "falls fast as firing rate drops; reads 15-25 F below inlet at low fire, recheck against display"}
   - {name: exhaust_temp_2, address: 65,   encoding: temp_f, confidence: likely, note: "second flue thermistor; within 0.9 F of r63. Service manual S3a/S3b; WinPro shows Flue 2 as check / limit. Published as Flue Sensor Difference, |r63 - r65| (fault 'Flue sens diff')"}
-  - {name: exhaust_temp_max, address: 156, encoding: temp_f, confidence: guess, note: "equals max(r63, r65) in 92 percent of samples"}
+  - {name: exhaust_temp_max, address: 156, encoding: temp_f, confidence: likely, note: "equals max(r63, r65) in 92 percent of samples. r154-r159 are the control's own filtered reads of outlet, inlet, flue, tank, outdoor and system sensors"}
   - {name: outdoor_temp,   address: 75,   encoding: temp_f, confidence: confirmed, mirrors: [158]}
-  - {name: tank_temp,      address: 157,  encoding: temp_f, confidence: guess, note: "always 0x8000 (no sensor; DHW is a zone here). Placed by order only: the 154-159 mirror block runs outlet, inlet, flue, ?, outdoor, ?, and the MODB-I-O sensor table runs tank, outdoor, system supply"}
-  - {name: system_supply_temp, address: 159, encoding: temp_f, confidence: guess, note: "always 0x8000 (no sensor). Placed by order only, see tank_temp"}
-  - {name: cabinet_temp,   address: 74,   encoding: temp_f, confidence: guess, note: "79-84 F, rises slowly while firing (corr 0.89 with r63 in session 2, 0.43 in session 1). Not a sensor in the MODB-I-O map; maybe board or cabinet air"}
+  - {name: tank_temp,      address: 157,  encoding: temp_f, confidence: likely, note: "always 0x8000 (no sensor; DHW is a zone here). Placed by order only: the 154-159 mirror block runs outlet, inlet, flue, ?, outdoor, ?, and the MODB-I-O sensor table runs tank, outdoor, system supply. Order confirmed: r157 tank, r159 system"}
+  - {name: system_supply_temp, address: 159, encoding: temp_f, confidence: likely, note: "always 0x8000 (no sensor). Placed by order only, see tank_temp. Order confirmed"}
+  - {name: cabinet_temp,   address: 74,   encoding: temp_f, confidence: guess, note: "79-84 F, rises slowly while firing (corr 0.89 with r63 in session 2, 0.43 in session 1). Not a sensor in the MODB-I-O map; maybe board or cabinet air. The control board's own NTC"}
   - {name: flame_signal,   address: 66,   encoding: u16, unit: nA, scale: 0.001, publish_unit: uA, confidence: confirmed, note: "12688 when display read 12.7 uA"}
   - {name: fan_speed,      address: 110,  encoding: u16, unit: rpm, confidence: confirmed}
   - {name: fan_speed_target, address: 89, encoding: u16, unit: rpm, confidence: likely, mirrors: [106, 149], note: "= 1700 + (r80/100 - 10) * 6500/90 within 50 rpm"}
   - {name: fan_speed_command, address: 107, encoding: u16, unit: rpm, confidence: likely, note: "same curve from r131; about 1 s ahead of r89; clamped to min fan 1700 at idle"}
   - {name: fan_drive,      address: 104,  encoding: u16, confidence: guess, note: "maybe fan PWM in 0.1 %: about 145 in prepurge, 604 at 85 % fire. Corr 0.98-0.998 with r110 and r80 while running, but the ratio to rpm is not constant. Redundant with fan_speed; do not publish"}
-  - {name: fan_ramp_limit, address: 111,  encoding: u16, confidence: likely, note: "exactly 50 while running (r84 = 9), 250 in every other state, both sessions; r112 is always -r111 (signed16). These are parameters 1099-1102 (WinPro INCFAN/DECFAN 250, INCFAN_R/DECFAN_R 50 in run position). Constant per state; do not publish"}
+  - {name: fan_ramp_limit, address: 111,  encoding: u16, confidence: likely, note: "exactly 50 while running (r84 = 9), 250 in every other state, both sessions; r112 is always -r111 (signed16). These are parameters 1099-1102 (WinPro INCFAN/DECFAN 250, INCFAN_R/DECFAN_R 50 in run position). Constant per state; do not publish. r111 is the ramp step up, r112 the step down"}
   - {name: fan_tach_period, address: 108, encoding: u16, confidence: likely, note: "r108 * r110 = 3.75e6; inverse of fan speed, stale value at idle; do not publish"}
   - {name: firing_rate,    address: 80,   encoding: u16, unit: percent, scale: 0.01, confidence: likely, note: "8516 when display read 85 percent; display lags by roughly 10 s; 10 percent = min fan (1700 rpm), 100 percent = max fan (8200 rpm), linear in fan speed between (see r89). Not the same scale as the ramp delay limits (1278-1283), which are percent of max fan speed: rate = 10 + 90 * (limit * 8200 - 1700) / 6500, about 1.135 * limit - 13.5. Ramp plateaus match this formula within 0.1 percent"}
   - {name: firing_rate_requested, address: 131, encoding: u16, unit: percent, scale: 0.01, confidence: likely, note: "always a multiple of 10; about 1 s ahead of r80"}
   - {name: setpoint_sh1_target, address: 142, encoding: temp_f, confidence: likely, note: "SH1 setpoint after outdoor reset: 172.1 at 41.3 F outdoor, 167.7 at 43.6 F; stops updating with no call, so it is published (SH1 Reset Target) only while r118 = 1"}
   - {name: setpoint_sh2_target, address: 143, encoding: temp_f, confidence: likely, note: "equals SH2 setpoint 125"}
-  - {name: setpoint_sh3_target, address: 144, encoding: temp_f, confidence: guess, note: "equals SH3 setpoint 125; SH2/SH3 split unverified while both are 125"}
+  - {name: setpoint_sh3_target, address: 144, encoding: temp_f, confidence: likely, note: "equals SH3 setpoint 125; SH2/SH3 split unverified while both are 125. r142-r145 are the SH1, SH2, SH3 and DHW setpoints in use"}
   - {name: setpoint_dhw_target, address: 145, encoding: temp_f, confidence: likely}
-  - {name: active_target_temp, address: 146, encoding: temp_f, confidence: likely, mirrors: [147], note: "tracks r142 during the SH call; exactly 32.0 F (raw 43036) when there is no demand; dropped to 32 at the 10:02:17 shutdown; 161.2 F at 48 F outdoor in session 2. Backtest: 32.0 F if and only if r118 = 0 in every sample of both sessions, so 32.0 F means no setpoint (the MODB-I-O outlet setpoint uses the same convention); publish none, not 32. This is WinPro's dSP ('highest controlling set point that is active'), which its manual screenshot shows as 32 with no call for heat. Published as Target Temperature. r147 equalled r146 in 100 percent of samples; it may be the system setpoint (equal with no system sensor), untested"}
+  - {name: active_target_temp, address: 146, encoding: temp_f, confidence: likely, mirrors: [147], note: "tracks r142 during the SH call; exactly 32.0 F (raw 43036) when there is no demand; dropped to 32 at the 10:02:17 shutdown; 161.2 F at 48 F outdoor in session 2. Backtest: 32.0 F if and only if r118 = 0 in every sample of both sessions, so 32.0 F means no setpoint (the MODB-I-O outlet setpoint uses the same convention); publish none, not 32. This is WinPro's dSP ('highest controlling set point that is active'), which its manual screenshot shows as 32 with no call for heat. Published as Target Temperature. r147 equalled r146 in 100 percent of samples; it may be the system setpoint (equal with no system sensor), untested. r146 is the inlet (S2) setpoint for differential setpoint mode, r147 the actual setpoint"}
 
+  # Named, not yet checked against a boiler.
+  - {name: demand_anti_cycle_bits, address: 141, encoding: u16, confidence: named, note: "bit field of demands in anti-cycle, bit order as r138/r139/r140"}
+  - {name: modulating_sensor, address: 148, encoding: u16, confidence: named, note: "sensor the burner modulates on: 0 outlet, 1 inlet, 2 flue, 3 tank, 4 outdoor, 5 system"}
+  - {name: flow_gradient, address: 150, encoding: signed16, confidence: named, note: "calculated outlet temperature rate of change; signed, about +/-7"}
+  - {name: flue_gradient, address: 151, encoding: signed16, confidence: named, note: "calculated flue temperature rate of change; rises in steps while firing"}
+  - {name: boiler_pump_target_temp, address: 152, encoding: temp_f, confidence: named, note: "outlet temperature the variable-speed boiler pump control aims for"}
+  - {name: boiler_pump_power_set, address: 153, encoding: u16, confidence: named, note: "power the boiler pump control asks for"}
+  - {name: input_0_10v, address: 160, encoding: u16, confidence: named, note: "0-10 V (BMS) input reading; r76 is its raw count. One-second blips with nothing connected"}
+  - {name: input_0_10v_pump, address: 161, encoding: u16, confidence: named, note: "0-10 V pump speed input reading; r78 is its raw count"}
+  - {name: dhw_recirc_temp, address: 178, encoding: temp_f, confidence: named, note: "DHW recirculation sensor"}
+  - {name: loop_temps, address: [180, 181, 182], encoding: temp_f, confidence: named, note: "LOOP 1-3 temperatures from the optional multi-temperature loop board"}
+  - {name: system_return_temp_wireless, address: 184, encoding: temp_f, confidence: named, note: "system return sensor on the wireless sensor board"}
+  - {name: boiler_loop_temp_wireless, address: 185, encoding: temp_f, confidence: named, note: "boiler loop sensor on the wireless sensor board"}
 status:
   - {name: status_code,    address: 84,   encoding: u16, confidence: likely, codes: {1: restarting, 4: standby, 6: prepurge, 7: ignition, 9: running, 10: post-purge}, note: "4 also during anti-cycle, clocked and set point met. 7 seen for 5-10 s between prepurge and running in both ESP32 cycles of session 4, starting with the flame signal; lockout codes not seen yet. 1 showed for 3-10 s each time a changed setting was saved from the display, while live r150-r185 briefly read 0 (the settings did not). If a lockout shows here, compare with the MODB-I-O lockout table (161-240, e.g. 233 no flame after ignition) in cwm12345/lochinvar-modbus enums.py; unverified on this controller. The display status list also has START (safety check before prepurge; maybe 5), SHUTDOWN and BLOCKED; the control locks out after 4 failed ignition tries"}
   - {name: phase_timer,    address: 85,   encoding: u16, unit: s, scale: 0.1, confidence: likely, note: "counts down; prepurge 17.7 s, post-purge 11.3-11.5 s"}
-  - {name: minute_timer,   address: 87,   encoding: u16, unit: min, confidence: unknown, note: "1440 at standby, down 1 every ~61 s while firing, reset at standby"}
-  - {name: heat_demand,    address: 118,  encoding: u16, confidence: likely, note: "1 during a call for heat (any zone)"}
-  - {name: state_flags_a,  address: 138,  encoding: u16, confidence: likely, note: "4 during demand, 8 without; 3 during a BMS call, 1 during a DHW call"}
-  - {name: state_flags_b,  address: 139,  encoding: u16, confidence: likely, note: "16 during demand, 0 without; 24 during a BMS call (26 seen during DHW calls)"}
-  - {name: burner_request, address: 140,  encoding: u16, confidence: likely, note: "Thermostat call: 96 when the burner is wanted (goes 96 one second before prepurge), 112 when not, including demand present but held off (clocked / set point met). BMS call: the burner fires on the BMS setpoint whatever bit 4 reads, and bit 3 is added between space-heat burns (104 / 120). On a BMS call bit 4 is not a burner signal: it tracks SH1 settings points we don't fully understand, and is unrelated on a DHW call. The boiler can relight at 112 after a save"}
-  - {name: state_flags_d,  address: 136,  encoding: u16, confidence: unknown, note: "8 while firing, 0 at demand end (10:02:17)"}
-  - {name: blower_flags,   address: [105, 128], encoding: u16, confidence: likely, note: "1 from prepurge start to post-purge end"}
-  - {name: igniter,        address: 129,  encoding: u16, confidence: guess, note: "1 from the last second of prepurge; link dies just after"}
-  - {name: gas_valve,      address: 115,  encoding: u16, confidence: guess, note: "1 at ignition with the first flame signal, 0 one second after flame-out"}
-  - {name: burner_running, address: [127, 130], encoding: u16, confidence: likely, note: "1 exactly when r84 = 9 (100 percent of samples, both sessions); off at flame-out. Not a separate flame input: flame signal r66 rose at 11:31:44 in prepurge with r127 still 0. Adds nothing beyond r84; use r66 for flame"}
-  - {name: burner_flags,   address: [116, 90], encoding: u16, confidence: guess, note: "1 while running; 116 off 9 s after flame-out, 90 at post-purge end"}
-  - {name: safety_inputs,  address: [121, 122, 123, 124, 125], encoding: u16, confidence: guess, note: "1 in every sample, through prepurge and the blower; r120 and r126 always 0. The pattern matches the MODB-I-O idle input word 62 (flow, gas pressure, louver proving, air pressure, blocked drain on; auto-reset high limit off), which would make r121-r125 those five switches in that order and r126 the high limit. Untested: nothing ever changed. A tripped switch or lockout would settle it. WinPro lists the inputs as louver, flow/LWCO, gas pressure, air switch, drain switch, so that order is just as likely"}
-  - {name: relay_load_analog, address: 67, encoding: u16, confidence: unknown, note: "1512 whenever the pump is on (100 percent of 1512 samples), 1509 with it off; flickers between them from the second r135 drops until the pump stops. An analog reading nudged by relay load; meaning unknown, do not publish"}
-  - {name: anti_cycle,     address: 137,  encoding: u16, confidence: likely, note: "1 from flame-out until the off-delay ends; cleared with the display leaving anti-cycle"}
+  - {name: minute_timer,   address: 87,   encoding: u16, unit: min, confidence: unknown, note: "1440 at standby, down 1 every ~61 s while firing, reset at standby. A 24 h day timer (1440 min)"}
+  - {name: heat_demand,    address: 118,  encoding: u16, confidence: likely, note: "1 during a call for heat (any zone). The SH1 thermostat input (TH1). r117 is the DHW thermostat input, r119 SH2, r120 SH3"}
+  - {name: state_flags_a,  address: 138,  encoding: u16, confidence: likely, note: "4 during demand, 8 without; 3 during a BMS call, 1 during a DHW call. Which demand the control is serving: 0 service, 1 DHW, 2 cascade, 3 0-10 V / BMS, 4 SH1, 5 SH2, 6 SH3, 7 frost protection, 8 none. 5 and 6 not seen yet"}
+  - {name: state_flags_b,  address: 139,  encoding: u16, confidence: likely, note: "16 during demand, 0 without; 24 during a BMS call (26 seen during DHW calls). Bit field of demands present, bit n = demand n in r138's list: 16 = SH1, 24 = BMS + SH1 (the SH1 input is closed too here), 26 = DHW + BMS + SH1. So bit 3 is a BMS demand being present, not a DHW call"}
+  - {name: burner_request, address: 140,  encoding: u16, confidence: likely, note: "Thermostat call: 96 when the burner is wanted (goes 96 one second before prepurge), 112 when not, including demand present but held off (clocked / set point met). BMS call: the burner fires on the BMS setpoint whatever bit 4 reads, and bit 3 is added between space-heat burns (104 / 120). On a BMS call bit 4 is not a burner signal: it tracks SH1 settings points we don't fully understand, and is unrelated on a DHW call. The boiler can relight at 112 after a save. Bit field of demands blocked (held off), same bit order as r138/r139: bit 4 is SH1 blocked, which is why it follows the SH1 setpoint, offset and differential even while the burner runs for BMS. 96 = SH2 + SH3 blocked (no demand there), 112 adds SH1, 104/120 add BMS. r141 is the same bit field for demands in anti-cycle"}
+  - {name: state_flags_d,  address: 136,  encoding: u16, confidence: unknown, note: "8 while firing, 0 at demand end (10:02:17). A word of control flags; r137 is the second one"}
+  - {name: blower_flags,   address: [105, 128], encoding: u16, confidence: likely, note: "1 from prepurge start to post-purge end. r105 is the fan powered, r128 the louver relay (which follows the blower)"}
+  - {name: igniter,        address: 129,  encoding: u16, confidence: likely, note: "1 from the last second of prepurge; link dies just after. The spark output"}
+  - {name: gas_valve,      address: 115,  encoding: u16, confidence: likely, note: "1 at ignition with the first flame signal, 0 one second after flame-out. This is the filtered flame-present signal, not the gas valve. The gas valve output is r130 (see burner_running)"}
+  - {name: burner_running, address: [127, 130], encoding: u16, confidence: likely, note: "1 exactly when r84 = 9 (100 percent of samples, both sessions); off at flame-out. Not a separate flame input: flame signal r66 rose at 11:31:44 in prepurge with r127 still 0. Adds nothing beyond r84; use r66 for flame. r127 is the run relay, r130 the gas valve"}
+  - {name: burner_flags,   address: [116, 90], encoding: u16, confidence: guess, note: "1 while running; 116 off 9 s after flame-out, 90 at post-purge end. r116 is the burner state; r90 the ignition trial count (1 after the first trial), r91 the recycle count"}
+  - {name: safety_inputs,  address: [121, 122, 123, 124, 125], encoding: u16, confidence: likely, note: "1 in every sample, through prepurge and the blower; r120 and r126 always 0. The pattern matches the MODB-I-O idle input word 62 (flow, gas pressure, louver proving, air pressure, blocked drain on; auto-reset high limit off), which would make r121-r125 those five switches in that order and r126 the high limit. Untested: nothing ever changed. A tripped switch or lockout would settle it. WinPro lists the inputs as louver, flow/LWCO, gas pressure, air switch, drain switch, so that order is just as likely. Named in the MODB-I-O order: r121 flow switch, r122 gas pressure switch, r123 louver proving switch, r124 air pressure switch, r125 blocked drain switch (the MODB-I-O order). r126 is the alarm relay, not the high limit; r120 is the SH3 thermostat input"}
+  - {name: relay_load_analog, address: 67, encoding: u16, confidence: unknown, note: "1512 whenever the pump is on (100 percent of 1512 samples), 1509 with it off; flickers between them from the second r135 drops until the pump stops. An analog reading nudged by relay load; meaning unknown, do not publish. One of the control's reference voltages"}
+  - {name: anti_cycle,     address: 137,  encoding: u16, confidence: likely, note: "1 from flame-out until the off-delay ends; cleared with the display leaving anti-cycle. A word of control flags; the bit seen here is anti-cycle"}
   - {name: boiler_pump_output, address: 132, encoding: u16, unit: percent, scale: 0.01, confidence: likely, note: "commanded. 100 % from the start of demand until about 60 s after flame-out (post-pump), then 0. Display 'BLR Pump Out' read 99-100 % while this read 10000"}
   - {name: boiler_pump_output_tenths, address: 133, encoding: u16, unit: percent, scale: 0.1, confidence: likely, note: "same as r132 in 0.1 % (1000)"}
   - {name: boiler_pump_output_actual, address: 81, encoding: u16, unit: percent, scale: 0.01, confidence: likely, note: "ramps with r132 (3917, 1243, 6674 seen mid-ramp the second r132 switched), jitters 9994/10005 at 100 %; was mapped as firing_rate_max"}
-  - {name: system_pump_speed, address: 134, encoding: u16, confidence: guess, note: "always 0, next to the boiler pump registers 132/133; display SYS PUMP SPEED read 0 percent. Placed by position only"}
-  - {name: pump_flag_135, address: 135, encoding: u16, confidence: unknown, note: "1000 with demand, 0 about 30 s after flame-out. Not the system pump (display SYS PUMP SPEED 0 % while this read 1000)"}
+  - {name: system_pump_speed, address: 134, encoding: u16, confidence: guess, note: "always 0, next to the boiler pump registers 132/133; display SYS PUMP SPEED read 0 percent. Placed by position only. This is the DHW pump output (0 here because DHW is a zone). Name kept for the entity"}
+  - {name: pump_flag_135, address: 135, encoding: u16, confidence: unknown, note: "1000 with demand, 0 about 30 s after flame-out. Not the system pump (display SYS PUMP SPEED 0 % while this read 1000). This is the system pump output (1000 = on, the 0.1 % scale of r133); the display's SYS PUMP SPEED is the variable-speed signal, a different thing. Off about 30 s after flame-out, which should be the System Pump Delay r1258"}
 
+  # Named, not yet checked against a boiler.
+  - {name: dhw_thermostat_input, address: 117, encoding: u16, confidence: named, note: "DHW thermostat (tank aquastat) input"}
+  - {name: sh2_sh3_thermostat_inputs, address: [119, 120], encoding: u16, confidence: named, note: "SH2 and SH3 thermostat inputs"}
+  - {name: alarm_relay, address: 126, encoding: u16, confidence: named, note: "alarm relay; always 0 without a lockout"}
+  - {name: dhw_recirc_pump, address: 183, encoding: u16, confidence: named, note: "DHW recirculation pump output"}
+  - {name: fan_timer, address: 86, encoding: u16, confidence: named, note: "fan timer"}
+  - {name: auto_reset_timer, address: 88, encoding: u16, confidence: named, note: "time left before a lockout resets itself"}
+  - {name: unlock_request, address: 93, encoding: u16, confidence: named, note: "a pending reset request"}
+  - {name: lockout_code, address: 94, encoding: u16, confidence: named, note: "code of the active lockout. Capture during a lockout to tie the codes to the display's fault list"}
+  - {name: control_flags, address: [95, 96, 97], encoding: u16, confidence: named, note: "three words of general control flags"}
+  - {name: functional_error_flags, address: [98, 99, 100], encoding: u16, confidence: named, note: "three words of non-locking (blocking) error flags"}
+  - {name: safety_error_flags, address: [101, 102, 103], encoding: u16, confidence: named, note: "three words of safety (lockout) error flags"}
+  - {name: fan_tach_period_low, address: 109, encoding: u16, confidence: named, note: "low word next to r108"}
+  - {name: cascade_master, address: [162, 163, 164, 165], encoding: u16, confidence: named, note: "cascade master: demand served (r138 codes), power, setpoint, maximum power available"}
+  - {name: cascade_slave_bits, address: [166, 167, 168, 169, 170, 195], encoding: u16, confidence: named, note: "cascade bit fields, one bit per boiler: present, on, doing DHW, locked out, frost protection, pump on (r195)"}
+  - {name: night_setback_mask, address: 171, encoding: u16, confidence: named, note: "night setback periods active now"}
+  - {name: weekday, address: 177, encoding: u16, confidence: named, note: "day of the week, next to the clock in r172-r176"}
+  - {name: loop_board_flags, address: 179, encoding: u16, confidence: named, note: "flags from the optional multi-temperature loop board"}
+  - {name: cascade_next_timers, address: [186, 187], encoding: tenths_s, confidence: named, note: "time to the next on and next off as a cascade member"}
+  - {name: wireless_sensor_status, address: [188, 189, 190, 191, 192, 193, 194], encoding: u16, confidence: named, note: "wireless sensor board: board status, then system, system return, boiler loop, tank, DHW return and outdoor sensor status"}
 counters:
   - {name: power_on_hours,    address: 1302, words: 2, encoding: u32, unit: h,     confidence: confirmed}
   - {name: ignition_attempts, address: 1304, words: 2, encoding: u32,              confidence: confirmed}
   - {name: ignitions,         address: 1306, words: 2, encoding: u32,              confidence: confirmed}
   - {name: sh_run_time,       address: 1308, words: 2, encoding: u32, unit: h,     confidence: confirmed}
-  - {name: sh_run_time_low_fire, address: 1310, words: 2, encoding: u32, unit: h, confidence: guess, note: "2055 at 10:15 against 3828 SH hours; not DHW run time (display 0). WinPro's fault log has power hours, SH hours, SH hours <50 %, DHW hours in that order, and this is the only one that fits. Published disabled by default (SH Run Time Low Fire)"}
+  - {name: sh_run_time_low_fire, address: 1310, words: 2, encoding: u32, unit: h, confidence: likely, note: "2055 at 10:15 against 3828 SH hours; not DHW run time (display 0). WinPro's fault log has power hours, SH hours, SH hours <50 %, DHW hours in that order, and this is the only one that fits. Published disabled by default (SH Run Time Low Fire). SH run hours below 50 % rate"}
   - {name: sh_cycles,         address: 1312, words: 2, encoding: u32,              confidence: confirmed}
   - {name: dhw_run_time,      address: 1314, words: 2, encoding: u32, unit: h,     confidence: confirmed, note: "matched the display's DHW RUN TIME on a WHB399N. Was mapped as dhw_cycles (both read 0 on the KHB155N)"}
   - {name: dhw_cycles,        address: 1316, words: 2, encoding: u32,              confidence: confirmed, note: "matched the display's DHW CYCLES on a WHB399N, along with the other six counters on the same history screen"}
 
+  # Named, not yet checked against a boiler. One register each; all 0 here (no faults).
+  - {name: lockout_counts, address: [1318, 1319, 1320, 1321, 1322, 1323, 1324, 1325, 1326, 1327, 1328, 1329, 1330], encoding: u16, confidence: named, note: "lifetime count per fault, in order: flame out of sequence, air pressure switch, fan speed, manual reset high limit, auto reset high limit, ignition failure, flame loss (recycle), outlet sensor, outlet sensor drift, inlet sensor, flue sensor, flue sensor drift, flue too hot. 1331-1332 unused"}
+  - {name: lockout_counts_resettable, address: [1367, 1368, 1369, 1370, 1371, 1372, 1373, 1374, 1375, 1376, 1377, 1378, 1379], encoding: u16, confidence: named, note: "the same thirteen counts, resettable. 1380-1381 unused"}
 settings:
   - {name: setpoint_dhw,     address: 1286, encoding: temp_f, confidence: confirmed}
   - {name: setpoint_sh1,     address: 1287, encoding: temp_f, confidence: confirmed}
@@ -224,6 +261,78 @@ settings:
   - {name: service_notification,     address: [1154, 1155, 1156], encoding: u16, confidence: likely, note: "months, run hours, cycles / 10. Matched the display (SRV NOT. MONTH, RUN T, CYC) on a WHB399N and a KHB155N, and the manual defaults; not changed. The cycles register holds tenths"}
   - {name: service_mode_delay, address: 1158, encoding: tenths_s, confidence: likely, note: "display SERV MOD DLY (Functions); matched the display on a WHB399N and a KHB155N, and the only register with that value in the block. Not changed"}
   - {name: anti_cycle_diff, address: 1160, encoding: temp_delta_f, confidence: confirmed, note: "display ANTI-CYC DIFF; confirmed by changing it at the display"}
+  # Named, not yet checked against a boiler. Burner program and safety limits (CRC in 1057 over 1016-1056).
+  - {name: burner_program_flags, address: 1017, encoding: u16, confidence: named}
+  - {name: ignition_trials, address: 1018, encoding: u16, confidence: named}
+  - {name: recycles_allowed, address: 1019, encoding: u16, confidence: named}
+  - {name: flame_on_current, address: 1020, encoding: u16, confidence: named, note: "flame current threshold for flame present"}
+  - {name: flame_on_current_hysteresis, address: 1021, encoding: u16, confidence: named, note: "hysteresis on r1020"}
+  - {name: auto_reset_after_ignition_lockout, address: 1022, encoding: u16, unit: min, confidence: named}
+  - {name: auto_reset_after_switch_lockout, address: 1023, encoding: u16, unit: min, confidence: named}
+  - {name: prepurge_time, address: 1026, encoding: tenths_s, confidence: named, note: "should match the 17.7 s prepurge seen on r85"}
+  - {name: interpurge_time, address: 1027, encoding: tenths_s, confidence: named}
+  - {name: postpurge_time, address: 1028, encoding: tenths_s, confidence: named, note: "should match the 11.3-11.5 s post-purge seen on r85"}
+  - {name: prepurge_high_fan_time, address: 1029, encoding: tenths_s, confidence: named}
+  - {name: prespark_time, address: 1030, encoding: tenths_s, confidence: named}
+  - {name: trial_for_ignition_time, address: 1031, encoding: tenths_s, confidence: named, note: "safety time"}
+  - {name: flame_proving_time, address: 1032, encoding: tenths_s, confidence: named, note: "time without spark at the end of the trial"}
+  - {name: flame_stabilization_time, address: 1033, encoding: tenths_s, confidence: named}
+  - {name: postpurge_after_temp_block, address: 1034, encoding: tenths_s, confidence: named, note: "post-purge after a demand is blocked by flue, outlet or delta T temperature"}
+  - {name: lockout_purge_high_temp, address: 1035, encoding: tenths_s, confidence: named}
+  - {name: lockout_purge_unburned_gas, address: 1036, encoding: tenths_s, confidence: named}
+  - {name: lockout_purge_no_gas, address: 1037, encoding: tenths_s, confidence: named}
+  - {name: lockout_delays_switches, address: [1038, 1039, 1040, 1041, 1042], encoding: tenths_s, confidence: named, note: "time a switch may read wrong before lockout: gas pressure, aux limit proving, blocked drain, flow, air pressure"}
+  - {name: outlet_sensor_max_drift, address: 1044, encoding: temp_delta_f, confidence: named, note: "largest allowed gap between the two outlet thermistors"}
+  - {name: outlet_sensor_upper_limit, address: 1045, encoding: temp_f, confidence: named}
+  - {name: high_limit_auto_reset_max, address: 1046, encoding: temp_f, confidence: named, note: "upper bound for the auto reset high limit"}
+  - {name: flue_sensor_max_drift, address: 1047, encoding: temp_delta_f, confidence: named}
+  - {name: flue_sensor_upper_limit, address: 1048, encoding: temp_f, confidence: named}
+  - {name: tank_sensor_max_drift, address: 1050, encoding: temp_delta_f, confidence: named}
+  - {name: tank_sensor_upper_limit, address: 1051, encoding: temp_f, confidence: named}
+  - {name: lockout_delays_drift, address: [1053, 1054, 1055], encoding: tenths_s, confidence: named, note: "time a drift may last before lockout: outlet, flue, tank"}
+  - {name: block_2_checksum, address: 1057, encoding: u16, confidence: named, note: "CRC-16/MODBUS over 1016-1056, if it works like 1284"}
+  # Named, not yet checked. Fan and supply checks (CRC in 1067 over 1058-1066).
+  - {name: fan_speed_ok_for_prepurge, address: 1059, encoding: u16, confidence: named, note: "fan speed at which the prepurge timer starts"}
+  - {name: fan_speed_margin, address: 1060, encoding: u16, confidence: named, note: "band around the target the fan speed must be in"}
+  - {name: fan_pulses_per_rev, address: 1061, encoding: u16, confidence: named}
+  - {name: fan_speed_error_mask_time, address: 1062, encoding: tenths_s, confidence: named, note: "time a wrong fan speed is ignored"}
+  - {name: supply_24v_low, address: 1063, encoding: centivolts, confidence: named, note: "24 V rectified supply counts as too low below this"}
+  - {name: supply_24v_good, address: 1064, encoding: centivolts, confidence: named, note: "and as good above this"}
+  - {name: cascade_frame_timeout, address: 1065, encoding: tenths_s, confidence: named}
+  - {name: block_3_checksum, address: 1067, encoding: u16, confidence: named, note: "CRC-16/MODBUS over 1058-1066, if it works like 1284"}
+  # Named, not yet checked. Rest of the factory block 1068-1151 (CRC in 1151 over 1068-1150).
+  - {name: system_flags, address: 1068, encoding: u16, confidence: named}
+  - {name: parameter_set_id, address: 1069, encoding: u16, confidence: named, note: "which factory parameter set was loaded; should tell models apart"}
+  - {name: gradient_limit_points, address: [1088, 1089, 1090, 1091, 1092], encoding: temp_delta_f, confidence: named, note: "outlet gradient limiting: setpoint gap at points A and B, minimum gradient at A and B, hysteresis"}
+  - {name: flue_gradient_check, address: [1093, 1094, 1095, 1096], encoding: u16, confidence: named, note: "flue gradient check: log step time, check period (both 0.1 s), minimum gradient, fan speed at which the check starts"}
+  - {name: fan_pid, address: [1103, 1104, 1105], encoding: u16, confidence: named}
+  - {name: flame_current_fan_boost, address: [1106, 1107, 1108], encoding: u16, confidence: named, note: "raises minimum fan speed when flame current is weak: good flame current, current at full boost, largest boost"}
+  - {name: post_circulation_times, address: [1111, 1112, 1113], encoding: tenths_s, confidence: named, note: "pump post-circulation at SH/DHW switchover, after an error, and DHW minimum"}
+  - {name: dhw_pid, address: [1115, 1116, 1117], encoding: u16, confidence: named}
+  - {name: switchover_no_block_times, address: [1119, 1120], encoding: tenths_s, confidence: named, note: "after a DHW to SH switch, how long a higher outlet temperature and a higher delta T are allowed"}
+  - {name: sh_pid, address: [1121, 1122, 1123], encoding: u16, confidence: named}
+  - {name: differential_setpoint_pid, address: [1125, 1126, 1127, 1128], encoding: u16, confidence: named, note: "PID for differential setpoint control, then its timeout"}
+  - {name: cascade_pid, address: [1130, 1131, 1132, 1133], encoding: u16, confidence: named, note: "cascade PID, then the cascade anti-cycle on/off time"}
+  - {name: boiler_pump_pid, address: [1135, 1136, 1137, 1138, 1139, 1140], encoding: u16, confidence: named, note: "variable-speed boiler pump control: max delay, PID, minimum outlet setpoint (added to the system sensor), delay before the PID starts after the burner lights"}
+  - {name: setpoint_0_10v_power_mode, address: 1142, encoding: temp_f, confidence: named, note: "outlet setpoint used when the 0-10 V input sets power"}
+  - {name: setpoint_service_mode, address: 1143, encoding: temp_f, confidence: named, note: "outlet setpoint while the service function runs"}
+  - {name: block_4_checksum, address: 1151, encoding: u16, confidence: named, note: "CRC-16/MODBUS over 1068-1150, if it works like 1284"}
+  # Named, not yet checked. Installer block.
+  - {name: cascade_address, address: 1200, encoding: u16, confidence: named}
+  - {name: cascade_offset_diff, address: [1201, 1202], encoding: temp_delta_f, confidence: named, note: "cascade offset and differential (the 10 and 20 F that sit here)"}
+  - {name: cascade_setpoint_max, address: 1203, encoding: temp_f, confidence: named}
+  - {name: cascade_min_shutdown_rate, address: 1204, encoding: u16, confidence: named, note: "minimum lead/lag boiler shutdown percentage"}
+  - {name: cascade_min_times, address: [1205, 1206], encoding: tenths_s, confidence: named, note: "cascade minimum on/off time and minimum next-on time"}
+  - {name: cascade_boiler_sizes, address: [1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214], encoding: u16, confidence: named, note: "this boiler's size, then boilers 1-7, in 1000 BTU/hr"}
+  - {name: boost_time, address: 1251, encoding: tenths_s, confidence: named}
+  - {name: boiler_on_off, address: 1285, encoding: u16, confidence: named, note: "the boiler's on/off state"}
+  - {name: display_timeout, address: 1294, encoding: u16, unit: s, confidence: named}
+  - {name: display_units, address: 1295, encoding: u16, confidence: named, note: "display units flags"}
+  # Named, not yet checked. Pump block extras.
+  - {name: dhw_circ_post_circulation, address: 1600, encoding: tenths_s, confidence: named}
+  - {name: dhw_circ_pump_anti_seize, address: 1601, encoding: tenths_s, confidence: named}
+  - {name: cascade_min_pumps_on, address: 1605, encoding: u16, confidence: named}
+  - {name: cascade_setpoint_max_non_condensing, address: 1606, encoding: temp_f, confidence: named, note: "maximum cascade setpoint for non-condensing boilers; reads 215 F"}
   # Pump and DHW recirculation block 1600-1609, with its own CRC in 1610. Found on a WHB399N; a KHB155N
   # answers too. The 50-register scan chunks starting at 1406 hid it (any invalid address fails the whole chunk).
   - {name: dhw_circ_pump_offset, address: 1602, encoding: temp_delta_f, confidence: likely, note: "display CIRC PMP OFFST (DHW Settings); matched the display on a WHB399N and a KHB155N, by position before 1603"}
@@ -237,18 +346,19 @@ settings:
 info:
   - {name: firmware_string, address: 30, words: 15, encoding: ascii_swapped, confidence: confirmed, note: "SIT 547_00 May 15 2018 938FT"}
 
+  - {name: production_date, address: 1300, encoding: u16, confidence: named, note: "named, packing not checked"}
+  - {name: serial_number, address: 1301, encoding: u16, confidence: named, note: "named. Never publish the value"}
+
 unmapped_regions:
-  - {range: [1006, 1295], note: "Parameter block; partly labeled from the WinPro parameter tables. 1068-1121 follow WinPro's 'Table 4 - Lochinvar' in order (also gradient limiting 1088-1096, fan PID 1103-1105, flame current support 1106-1108, pump timers 1111-1113, DHW PID 1115-1117). 1201/1202 also hold 10, 20 F (not the DHW boiler offset and differential, which are 1184/1185); meaning unknown."}
+  - {range: [0, 29], note: "Command registers (written by a cascade master or a service tool): service fan speed (r2), night setback inhibit (r3), cascade commands (r20-r25), clock set (r10-r14), a multi-temperature loop board interface (r15-r22). Never write them."}
+  - {range: [1006, 1295], note: "Parameter block; partly labeled from the WinPro parameter tables. 1068-1121 follow WinPro's 'Table 4 - Lochinvar' in order. 1016-1151 are named in settings but not checked. 1006-1015 are probably the control's stored fatal-error list."}
   - {range: [1144, 1144], note: "5309, the installer menu password printed in the service manual. Never publish it."}
-  - {range: [1318, 1384], note: "1318-1332 all 0 and 1335-1365 all 0xFFFF: probably the per-fault counters and an empty last-10-lockouts table from WinPro's fault log. Capture this block before and after a lockout."}
-  - {range: [150, 150], note: "Candidate for WinPro's Derivative Outlet or Derivative Flue (rate of change shown on its status screen)."}
-  - {range: [0, 255], note: "Not found yet: WinPro's 'Limitations' flags (outlet temp, delta T, flue temp, flame current low; never active in our captures), DHW pump, louver relay and system pump outputs, LOOP 1-3 temps from the optional MTLC board."}
+  - {range: [1318, 1384], note: "1297-1299 hold data on the last lockout. 1334 indexes the newest of the last ten faults in 1335-1364, three registers each (year and month, day and hour, minute and code); all 0xFFFF here (no lockouts), packing not checked. 1366 last service date. Capture this block before and after a lockout."}
+  - {range: [0, 255], note: "Not found yet: the 'Limitations' flags (outlet temp, delta T, flue temp, flame current low; never active in our captures), maybe bits in r95-r103 or r136-r137."}
   - {range: [72, 72], note: "Not a counter: read 3828 (= SH run hours) in the idle scan by coincidence, wanders 3553-3887 in the log."}
-  - {range: [150, 151], note: "r150 signed, about +/-7, maybe a rate of change; r151 rises in steps while firing."}
-  - {range: [172, 176], note: "Controller clock (20, 5, 18, hour, minute). Runs, but about 54 min slow and the date is wrong; do not use as a timestamp. The manual says it must be set after the power has been off over 4 h and never adjusts for DST; WinPro sets it on connect (a write, so we don't)."}
+  - {range: [172, 176], note: "Controller clock (20, 5, 18, hour, minute; r177 day of week). Runs, but about 54 min slow and the date is wrong; do not use as a timestamp. The manual says it must be set after the power has been off over 4 h and never adjusts for DST; WinPro sets it on connect (a write, so we don't)."}
   - {range: [500, 502], note: "Small values 6, 11, 2"}
-  - {range: [68, 77], note: "r68, r70, r77 always 0x8000 (no sensor): likely the live copies of the tank, system supply and DHW recirculation sensors (see tank_temp). r69 = 503, r71 = 0"}
-  - {range: [76, 78], note: "r76 and r78 are 0 except one-second blips (10-63, steps of about 10.5); r76 = r160 + 21 when both blip. Probably read skew; do not publish"}
-  - {range: [160, 161], note: "Same one-second blips as r76 (r160 0-52, r161 116/158). Do not publish"}
+  - {range: [68, 77], note: "r68 and r70 always 0x8000 (no sensor): the two tank sensor inputs. r77 always 0x8000: the cascade (header) sensor input. r69 = 503 is a reference voltage, r71 = 0 the DHW thermostat input level, r72 the AC supply reference"}
+  - {range: [76, 78], note: "r76 and r78 are the raw 0-10 V and pump speed inputs (r160 and r161 are the same inputs scaled); 0 except one-second blips (10-63, steps of about 10.5), r76 = r160 + 21 when both blip. Noise on an unconnected input; do not publish"}
   - {range: [956, 1005], note: "exception 2 (illegal address)"}
-  - {range: [1406, 2047], note: "exception 2 except r1500-r1505, r1600-r1610 and r1700-r1701 (one-register scan of a WHB399N; 1600-1610 and 1700 also answer on a KHB155N). r1500-r1504 read 200, 400, 600, 800, 1000 and r1505 is their CRC-16/MODBUS; meaning unknown. In the pump block 1600 (1), 1601 (200), 1605 (0), 1606 (215 F as temp_f) and 1609 (1) are unmapped"}
+  - {range: [1406, 2047], note: "exception 2 except r1500-r1505, r1600-r1610 and r1700-r1701 (one-register scan of a WHB399N; 1600-1610 and 1700 also answer on a KHB155N). r1500-r1504 read 200, 400, 600, 800, 1000 and r1505 is their CRC-16/MODBUS: power points (20-100 % in 0.1 %) for a fan speed curve, maybe the five fan speeds in 1146-1150. In the pump block 1609 (1) is unmapped"}
