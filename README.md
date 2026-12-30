@@ -25,8 +25,8 @@ Look at your boiler's display. If it looks like the photo above, it probably wor
 - a large screen with a dial and two **Select** buttons, branded **SMART SYSTEM**,
 - a square USB port labeled **PC Connection** (not the flat **USB Memory Drive** slot).
 
-It has been tested on two **Knight Fire Tube** boilers: a floor model (KHB) and a wall-hung model
-(WHB). Other boilers with this same display should work but are not tested yet: Knight KHN and WHN, Knight
+It has been tested on three **Knight Fire Tube** boilers: one floor model (KHB) and two wall-hung
+models (WHB). Other boilers with this same display should work but are not tested yet: Knight KHN and WHN, Knight
 XL, and Armor. Older 2-line text displays and the Crest's touchscreen won't work. See [Which boilers this works on](#which-boilers-this-works-on) for the full list.
 
 ## Pick a way to run it
@@ -151,6 +151,7 @@ The boiler's display and buttons keep working as normal while the bridge is plug
 Lochinvar sells an add-on board called MODB-I-O. It has its own documented register list. This
 project does **not** use that board, and their registers don't match. If you have a MODB-I-O board, see
 [cwm12345/lochinvar-modbus](https://github.com/cwm12345/lochinvar-modbus).
+You can also run both at once. One owner of a WHB085N does.
 
 | | MODB-I-O board | This project |
 |---|---|---|
@@ -194,7 +195,7 @@ A control can be swapped for a newer one.
 
 | Your boiler | Will it work? |
 |---|---|
-| **Knight Fire Tube** (floor KHB and wall WHB, models 55-285 in our manuals plus the WHB399, Series 100-101, 110-111 and 120-121) with the SMART SYSTEM display and a USB "PC Connection" port | **Tested** on a KHB155N and a WHB399N. Firmware "SIT 547_00 May 15 2018 938FT". Lochinvar's manuals for these models match what we see |
+| **Knight Fire Tube** (floor KHB and wall WHB, models 55-285 in our manuals plus the WHB085 and WHB399, Series 100-101, 110-111 and 120-121) with the SMART SYSTEM display and a USB "PC Connection" port | **Tested** on a KHB155N, a WHB085N and a WHB399N. Firmware "SIT 547_00 May 15 2018 938FT". Lochinvar's manuals for these models match what we see |
 | Other boilers with the same display and port: Knight floor fire tube (KHN), Knight Wall Hung fire tube (WHN), Knight XL, Armor | **Not tested.** WinPro covers all of them, so the port is probably the same. Some values may be at other addresses, or missing on models without that feature. Try it, compare with the display, and tell us |
 | Older Knight boilers (about 2005-2012: KBN, KBL, Knight Wall Mount WBN, early Knight XL) with a **2-line text display** and a **phone-style RJ11 jack** for the PC | **Not supported.** That jack is a different kind of serial port, and we don't know what it speaks. Don't plug a phone line into it |
 | Any boiler with Lochinvar's MODB-I-O board, or the optional ModBus/BACnet module | **Different project.** See [Not the MODB-I-O board](#not-the-modb-i-o-board) |
@@ -215,8 +216,10 @@ A control can be swapped for a newer one.
 |---|---|---|---|---|
 | Knight Fire Tube KHB155N (155,000 BTU/hr, natural gas), floor, Series 100, built 2023 | SIT 547_00 May 15 2018 938FT | ESPHome and Docker | Temperatures, status, counters and settings. This is the boiler the map comes from | [KB1RMA](https://github.com/KB1RMA) |
 | Knight Fire Tube WHB399N (399,000 BTU/hr), wall-hung | SIT 547_00 May 15 2018 938FT | ESPHome | Temperatures, counters and settings. The pump block and Vacation Mode were first mapped on this one. The opt-in writes package was built and tested on this one | [cwm12345](https://github.com/cwm12345) |
+| Knight WHB085N, wall-hung | SIT 547_00 May 15 2018 938FT | Docker | Standby readings and outdoor reset settings. A MODB-I-O board was polling at the same time | [yukdumboobumm](https://github.com/yukdumboobumm) ([#59](https://github.com/KB1RMA/lochinvar-native-modbus/issues/59)) |
 
-Both boilers have the same firmware, and every address we've checked is the same on both.
+All three boilers have the same firmware. Every address we've checked on the KHB155N and
+WHB399N is the same on both.
 
 Thanks to [cwm12345](https://github.com/cwm12345) for the first outside contribution
 ([#40](https://github.com/KB1RMA/lochinvar-native-modbus/pull/40)). They tested it on a second boiler

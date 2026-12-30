@@ -28,8 +28,8 @@ device:
   controller_firmware: "SIT 547_00 May 15 2018"   # decoded from registers 30-44; full string ends "938FT"
   platform: "938"                                  # Lochinvar's PC program for this control is "SMART SYSTEM 938"; FT = Fire Tube
   port: display "PC Connection" USB port           # the port Lochinvar's WinPro PC program uses
-  tested_models: [KHB155N Series 100, WHB399N]     # Knight Fire Tube floor boiler, 155,000 BTU/hr, built 2023 (serial prefix 2332);
-                                                   # Knight wall-hung WHB399N, 399,000 BTU/hr, same firmware string
+  tested_models: [KHB155N Series 100, WHB399N, WHB085N] # Knight Fire Tube floor boiler, 155,000 BTU/hr, built 2023 (serial prefix 2332);
+                                                            # Knight wall-hung WHB399N, 399,000 BTU/hr, and WHB085N, same firmware string
 
 link:
   protocol: modbus-rtu
