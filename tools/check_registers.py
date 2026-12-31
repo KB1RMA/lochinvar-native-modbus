@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 SECTIONS = ("live", "status", "counters", "settings", "info")
-CONFIDENCE = {"confirmed", "likely", "guess", "unknown"}
+CONFIDENCE = {"confirmed", "likely", "named", "guess", "unknown"}
 
 
 def main() -> int:
